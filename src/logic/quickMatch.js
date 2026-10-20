@@ -21,7 +21,7 @@ export function endManually(q, now) {
 }
 
 // "Wrong tap? Undo" / "Not finished? Back to the match": reopen a finished match.
-export const reopen = q => Object.assign({}, q, { status: 'playing', endTime: null, manualWinner: null, endedManually: false });
+export const reopen = q => Object.assign({}, q, { status: 'playing', endTime: null, manualWinner: null, endedManually: false, recordId: null });
 
 export const quickName = (q, side) => (side === 'A' ? q.nameA : q.nameB);
 
@@ -53,7 +53,7 @@ export function seriesText(q, includeCurrent) {
 export function rematch(q, o, now) {
   const done = { winner: quickWinner(q), scoreA: q.game.scoreA, scoreB: q.game.scoreB };
   let history = historyOf(q).concat(done);
-  const next = Object.assign({}, q, { game: newGame(), status: 'playing', startTime: now, endTime: null, photos: [], manualWinner: null, endedManually: false, counted: false });
+  const next = Object.assign({}, q, { game: newGame(), status: 'playing', startTime: now, endTime: null, photos: [], manualWinner: null, endedManually: false, counted: false, recordId: null });
   if (o && o.swap) {
     next.nameA = q.nameB; next.nameB = q.nameA;
     next.playersA = q.playersB || []; next.playersB = q.playersA || [];

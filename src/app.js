@@ -7,7 +7,10 @@ import { openFeedback } from './components/FeedbackModal.js';
 import { AdSlot } from './components/AdSlot.js';
 import { snoozeFeedback, countFinishedMatch, shouldShowRating, flushQueue } from './logic/feedbackLogic.js';
 import { endManually, reopen, rematch, quickName } from './logic/quickMatch.js';
-import { shareResult } from './logic/shareResult.js';
+import { openShareSheet } from './components/ShareSheet.js';
+import { HistoryScreen, RivalsScreen, openMatchDetail } from './components/HistoryScreen.js';
+import { NameChips } from './components/NameChips.js';
+import { loadMatches, saveMatch, deleteMatch, recordFromQuick, recordFromTournament, h2hLines, sideLabel, isPlaceholder, photoCount as matchPhotoCount, removeOldPhotos, needsPhotoCleanup } from './logic/matchLog.js';
 import { track, initAnalytics, setContextProvider } from './logic/analytics.js';
 import { newGame, addPoint, undoPoint, scoreLine } from './logic/scoreLogic.js';
 import * as T from './logic/tournamentLogic.js';
@@ -24,7 +27,7 @@ import { SportSelectionMenu } from './components/SportSelectionMenu.js';
 import { SportRulesPopup } from './components/SportRulesPopup.js';
 import { QuickMatchSetup, newQuickDraft } from './components/QuickMatchSetup.js';
 import { QuickMatchScoreScreen } from './components/QuickMatchScoreScreen.js';
-import { QuickMatchSummary, quickShareText } from './components/QuickMatchSummary.js';
+import { QuickMatchSummary } from './components/QuickMatchSummary.js';
 import { TournamentSetup, newDraft, draftComplete } from './components/TournamentSetup.js';
 import { TournamentChooser, openModeDetail } from './components/TournamentChooser.js';
 import { TournamentDashboard, gameCards } from './components/TournamentDashboard.js';
@@ -65,6 +68,7 @@ let refocusAdd = false;                               // keep the keyboard open 
 let tournStep = 0, courtStep = 0;                      // current step of the setup wizards
 let courtTab = 'courts';                              // Courts | Queue | Standings
 let activeCourt = null;                            // the court being scored
+let histFilter = '';                              // History screen: sport filter ('' = all)
 let courtReady = null;                              // { courtId, recap } shown right after a match is finished
 
 const savePrefs = () => store.savePrefs(prefs);
@@ -227,6 +231,7 @@ function render() {
     quickSetup: quickSetupScreen, quick: quickScreen, quickSummary: quickSummaryScreen,
     tournMode: tournModeScreen, tournSetup: tournSetupScreen, tourn: tournScreen, tournPlay: tournPlayScreen, tournSummary: tournSummaryScreen,
     courtSetup: courtSetupScreen, courts: courtsScreen, courtPlay: courtPlayScreen, courtReady: courtReadyScreen, courtSummary: courtSummaryScreen,
+    history: historyScreen, rivals: rivalsScreen,
   };
   // Scoreboard-style screens fit the viewport instead of scrolling (CSS keys off this body class, so every
   // other screen keeps its normal scrolling behaviour).
@@ -274,7 +279,7 @@ function sportsScreen() {
     header(null, null, true),
     SportSelectionMenu({
       resume: resumeItems(), lastSport: prefs.lastSport && sports[prefs.lastSport] ? prefs.lastSport : null,
-      onPick: startQuickMatch, onHelp: openRules, onFeedback: () => openFeedbackModal('home_card', 0),
+      onPick: startQuickMatch, onHelp: openRules, onFeedback: () => openFeedbackModal('home_card', 0), onHistory: openHistory, historyCount: loadMatches().length,
       onTournament: () => pickSport('Run a tournament', sport => { beginMode(sport, 'tournMode', () => {}); }),
       onCourts: () => pickSport('Court session', sport => { beginMode(sport, 'courtSetup', () => { sessionDraft = newSessionDraft(); courtStep = 0; }); }),
     }),
@@ -374,7 +379,7 @@ function startQuick() {
       playersA: doubles ? pa : [], playersB: doubles ? pb : [], nameA: a, nameB: b, game: newGame(), status: 'playing', startTime: Date.now(), endTime: null, photos: [] };
     prefs.lastSport = ctx.sport; rememberRules(ctx.sport, ctx.target, ctx.noAd);
     saveQuickSafe();
-    go('quick');
+    go('quick'); track('match_started');
   });
 }
 
@@ -389,7 +394,7 @@ function startQuickMatch(sport, fresh) {
     swapNext = false;
     prefs.lastSport = sport; savePrefs();
     saveQuickSafe();
-    go('quick');
+    go('quick'); track('match_started');
   });
 }
 
@@ -422,7 +427,8 @@ function renameTeam(side) {
     if (!v) { toast('Enter a name'); return; }
     quick[key] = v; saveQuickSafe(); m.close(); render();
   };
-  const m = openModal(h('h2', {}, 'Team name'), input,
+  const chips = NameChips(input, quick.sport);
+  const m = openModal(h('h2', {}, 'Team name'), input, chips,
     h('div', { class: 'row' },
       h('button', { type: 'button', onclick: () => m.close() }, 'Cancel'),
       h('button', { type: 'button', class: 'primary', onclick: save }, 'Save')));
@@ -432,7 +438,7 @@ function renameTeam(side) {
 
 // Every finished Quick Match counts once toward showing the rating row (from the 2nd one on), even if it is undone and finished again.
 function countFinished() { if (!quick.counted) { quick.counted = true; countFinishedMatch(); } }
-function trackFinished(manual) { track('match_finished', { duration_sec: Math.max(1, Math.round((quick.endTime - quick.startTime) / 1000)), ended_manually: !!manual }); }
+function trackFinished(manual) { track('match_completed', { has_photo: quick.photos.length > 0, duration_sec: Math.max(1, Math.round((quick.endTime - quick.startTime) / 1000)), ended_manually: !!manual }); }
 let swapNext = false;                                 // "Swap sides" on the result screen, for the next rematch
 
 // "End" on the scoreboard: finish now, with whoever is ahead as the winner (a level score has no winner to crown).
@@ -444,7 +450,7 @@ function endQuickMatch() {
   confirmModal({
     title: 'End the match here?', yes: 'End match', no: 'Keep playing', danger: false,
     text: quickName(quick, w) + ' wins ' + scoreLine(quick.game, ' – ') + '. You can still go back to the match from the result.',
-    onYes: () => { quick = next; trackFinished(true); countFinished(); saveQuickSafe(); go('quickSummary'); },
+    onYes: () => { quick = next; trackFinished(true); countFinished(); recordQuick(); saveQuickSafe(); go('quickSummary'); },
   });
 }
 
@@ -461,12 +467,12 @@ function quickScreen() {
 
 function quickTap(side) {
   if (quick.game.winner) return;
-  if (!quick.game.log.length) { quick.startTime = Date.now(); track('match_started'); }   // the clock starts at the first point
+  if (!quick.game.log.length) quick.startTime = Date.now();   // the clock starts at the first point
   quick.game = addPoint(quick.game, side, quickRules());
   beep(prefs.sound, side === 'A' ? 660 : 520); buzz(30);
   if (quick.game.winner) {
     quick.status = 'finished'; quick.endTime = Date.now();
-    trackFinished(false); countFinished();
+    trackFinished(false); countFinished(); recordQuick();
     saveQuickSafe();
     beep(prefs.sound, 880, 250); buzz([80, 60, 80]);
     go('quickSummary');
@@ -501,23 +507,79 @@ function quickSummaryScreen() {
     QuickMatchSummary({
       q: quick, swap: swapNext, onSwap: v => { swapNext = v; },
       onRate: shouldShowRating() ? n => openFeedbackModal('result_screen', n) : null,
-      onShare: () => shareResult(quick).then(how => { if (how === 'native' || how === 'download') track('result_shared', { method: how }); }),
+      h2h: h2hLines(loadMatches(), currentRecord() || { sport: quick.sport, a: [], b: [] }, sportName(quick.sport)),
+      onShare: () => { const r = currentRecord(); if (r) openShareSheet(r); else toast('This match could not be turned into a card'); },
       onRematch: () => confirmReplace(quick.photos.length, 'photos from this match', () => {
-        track('rematch_clicked');
+        track('rematch_tapped', { sport: quick.sport });
         quick = rematch(quick, { swap: swapNext }, Date.now());
         swapNext = false;                                       // the toggle is for one rematch only
-        saveQuickSafe(); go('quick');
+        saveQuickSafe(); go('quick'); track('match_started');
       }),
       onNewMatch: () => confirmReplace(quick.photos.length, 'photos from this match', () => startQuickMatch(quick.sport, true)),
       onUndo: () => {
         const ended = quick.endedManually;
+        if (quick.recordId) deleteMatch(quick.recordId);                  // no longer finished: it leaves the history until it ends again
         quick = reopen(quick);
         if (!ended) quick.game = undoPoint(quick.game, quickRules());     // a match that ended by itself: take back the winning point
         saveQuickSafe(); go('quick');
       },
-      onDeletePhoto: i => { quick.photos = quick.photos.filter((_, j) => j !== i); saveQuick(); render(); },
+      onDeletePhoto: i => { quick.photos = quick.photos.filter((_, j) => j !== i); saveQuick(); recordQuick(); render(); },
     }),
   ];
+}
+
+// ---------- Match log, History, Rivals ----------
+// A finished match goes into the log once (its id is kept on the match, so a photo change updates the same entry).
+function recordQuick() {
+  const rec = recordFromQuick(quick);
+  if (!rec) return null;
+  quick.recordId = rec.id;
+  const res = saveMatch(rec);
+  if (!res.ok) toast('This device is out of space: the result could not be added to your history');
+  else if (res.photoDropped) toast('Saved to history without the photo (device storage is full)');
+  return rec;
+}
+// The record for the match on screen (built again when it could not be saved, so sharing still works)
+function currentRecord() {
+  const saved = quick.recordId ? loadMatches().filter(m => m.id === quick.recordId)[0] : null;
+  return saved || recordFromQuick(quick);
+}
+function recordTournament() {
+  const rec = recordFromTournament(tournament);
+  if (!rec) return;
+  tournament = Object.assign({}, tournament, { recordId: rec.id });
+  const res = saveMatch(rec);
+  if (!res.ok) toast('This device is out of space: the result could not be added to your history');
+}
+
+function openHistory() { track('history_opened', { matches_count: loadMatches().length }); go('history'); }
+function historyScreen() {
+  const rerender = () => render();
+  return [
+    header('History', () => go('sports')),
+    HistoryScreen({
+      matches: loadMatches(), filter: histFilter, onFilter: k => { histFilter = k; rerender(); }, onRivals: () => go('rivals'),
+      cleanup: needsPhotoCleanup() ? { photos: matchPhotoCount(loadMatches()), onClean: () => { const k = removeOldPhotos(5); toast(k ? k + ' old photo' + (k > 1 ? 's' : '') + ' removed. Scores are kept.' : 'Nothing to remove'); rerender(); } } : null,
+      onOpen: rec => openMatchDetail({ rec, all: loadMatches(), onShare: openShareSheet, onRematch: rematchFromRecord, onDeleted: rerender }),
+    }),
+  ];
+}
+function rivalsScreen() {
+  return [header('Rivals', () => go('history')), RivalsScreen({ matches: loadMatches(), onRematch: r => rematchFromRecord({ sport: r.sport, a: r.x, b: r.y, format: r.x.length === 2 ? 'doubles' : 'singles' }) })];
+}
+
+// Rematch from History / Rivals: same sport and sides, straight to scoring (one tap).
+function rematchFromRecord(r) {
+  track('rematch_tapped', { sport: r.sport });
+  confirmReplace(quick && quick.game.log.length && quick.status === 'playing', 'quick match', () => {
+    const dbl = r.a.length === 2 && r.b.length === 2;
+    ctx = { sport: r.sport, target: targetFor(r.sport), noAd: noAdFor(r.sport), serve: newServeDraft() };
+    quick = { sport: r.sport, target: ctx.target, noAd: ctx.noAd, serve: null, format: dbl ? 'doubles' : 'singles',
+      playersA: dbl ? r.a.slice() : [], playersB: dbl ? r.b.slice() : [], nameA: sideLabel(r.a), nameB: sideLabel(r.b),
+      game: newGame(), status: 'playing', startTime: Date.now(), endTime: null, photos: [], history: [] };
+    swapNext = false; prefs.lastSport = r.sport; savePrefs(); saveQuickSafe();
+    go('quick'); track('match_started');
+  });
 }
 
 // ---------- Tournament ----------
@@ -644,7 +706,8 @@ function tournamentUndo() {
 function advance() {
   if (tournament.matchWinner) {
     tournament = T.finishTournament(tournament);
-    track('match_finished', { ended_manually: false });
+    track('match_completed', { has_photo: T.photoCount(tournament) > 0, ended_manually: false });
+    recordTournament();
     persistTournament(); go('tournSummary');
   } else {
     tournament = T.advanceRound(tournament);

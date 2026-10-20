@@ -4,6 +4,7 @@ import { SegmentedControl } from './SegmentedControl.js';
 import { TargetPicker } from './TargetPicker.js';
 import { ServeSetup } from './ServeSetup.js';
 import { unitName, getRules } from '../logic/sports.js';
+import { withChips } from './NameChips.js';
 import { sportInfo } from '../logic/sportRules.js';
 import { rulesText } from '../logic/scoreLogic.js';
 
@@ -26,11 +27,11 @@ const STEPS = ['Players', 'Match format', 'Summary'];
 // o: { draft, sport, target, noAd, serve, step, onStep(n), onTarget(n), onNoAd(b), onRerender(), onBack(), onStart() }
 export function TournamentSetup(o) {
   const d = o.draft, doubles = d.format === 'doubles', count = doubles ? 2 : 1, unit = unitName(o.sport);
-  const field = (label, value, set) => h('label', { class: 'field' }, h('span', {}, label),
-    h('input', { type: 'text', value, maxLength: 30, required: true, placeholder: label, oninput: e => set(e.target.value) }));
+  const field = (label, value, set, chips) => { const l = h('label', { class: 'field' }, h('span', {}, label),
+    h('input', { type: 'text', value, maxLength: 30, required: true, placeholder: label, oninput: e => set(e.target.value) })); return chips ? withChips(l, o.sport) : l; };
   const teamBlock = (side, teamKey, playersKey) => h('div', { class: 'team-block ' + side },
-    field('Team ' + side + ' name', d[teamKey], v => { d[teamKey] = v; }),
-    Array.from({ length: count }, (_, i) => field('Player ' + (i + 1), d[playersKey][i], v => { d[playersKey][i] = v; })));
+    field('Team ' + side + ' name', d[teamKey], v => { d[teamKey] = v; }, true),
+    Array.from({ length: count }, (_, i) => field('Player ' + (i + 1), d[playersKey][i], v => { d[playersKey][i] = v; }, true)));
 
   let content, nextLabel = 'Next', nextIcon, onNext;
   if (o.step === 0) {

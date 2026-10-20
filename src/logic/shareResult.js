@@ -1,30 +1,33 @@
-// Sharing a finished Quick Match: a result-card image through the phone's share sheet (WhatsApp, Instagram...),
-// or, where files can't be shared (most desktop browsers), the image is downloaded and the text + link is copied.
-import { toast } from '../dom.js';
-import { getRules } from './sports.js';
-import { scoreLine, rulesText } from './scoreLogic.js';
+// Sharing a finished match (a record from matchLog.js): a result-card image through the phone's share sheet (WhatsApp,
+// Instagram...) or, where files can't be shared (most desktop browsers), a PNG download plus a "Copy link" button.
+// Everything except the link opening works offline: the card is drawn on a canvas on the device.
 import { sportInfo } from './sportRules.js';
-import { quickWinner, quickName, durationMin } from './quickMatch.js';
 import { drawResultCard, cardToBlob } from './resultCard.js';
-import { siteHost, shareLink } from '../config.js';
+import { headline, gamesText, sideLabel } from './matchLog.js';
+import { matchLinkUrl } from './matchLink.js';
+import { siteHost } from '../config.js';
 
-export function cardData(q) {
-  const g = q.game, w = quickWinner(q), info = sportInfo[q.sport], rules = getRules(q.sport, q.target, q.noAd);
-  const tennis = rules.system === 'tennis';
-  const detail = (tennis ? 'Set 1 · ' + scoreLine(g, '–') : 'Game 1 · ' + (q.endedManually ? 'ended early' : rulesText(rules).replace(/, win by 2.*/, '')))
-    + ' · ' + durationMin(q) + ' min';
+// Everything the card needs, from a record. `size`: 'feed' (4:5, default) | 'story' (9:16)
+export function cardData(r, size) {
+  const hd = headline(r), info = sportInfo[r.sport] || { icon: '🏅', name: r.sport };
+  const loserTb = hd.tb != null ? hd.tb : null;
   return {
-    icon: info.icon, sportName: info.name, nameA: q.nameA, nameB: q.nameB, winner: w,
-    scoreA: g.scoreA, scoreB: g.scoreB, detail, date: q.endTime || Date.now(), photo: (q.photos && q.photos[0]) || null, host: siteHost(),
+    sport: r.sport, icon: info.icon, sportName: info.name, a: r.a, b: r.b, winner: r.winner, scoreA: hd.a, scoreB: hd.b, tb: loserTb,
+    detail: r.games.length > 1 || (r.games[0] && r.games[0].tb != null) ? (r.mode === 'tournament' ? (r.sport === 'tennis' || r.sport === 'padel' ? 'Sets: ' : 'Games: ') : '') + gamesText(r) : (r.early ? 'Ended early' : ''),
+    date: Date.parse(r.at) || Date.now(), photo: r.photo || null, host: siteHost(), size: size === 'story' ? 'story' : 'feed',
   };
 }
 
-export function shareText(q) {
-  const g = q.game, w = quickWinner(q), loser = w === 'A' ? 'B' : 'A';
-  const hi = Math.max(g.scoreA, g.scoreB), lo = Math.min(g.scoreA, g.scoreB);
-  return '🏆 ' + quickName(q, w) + ' beat ' + quickName(q, loser) + ' ' + hi + '–' + lo + ' in ' + sportInfo[q.sport].name
-    + '. Scored with DuelPoin: ' + shareLink();
+// "🏆 Budi beat Andi 21–15 in Badminton. Scored with DuelPoin: https://duelpoin.com/m?ref=share#..."
+export function shareText(r) {
+  const hd = headline(r), w = r.winner, win = sideLabel(w === 'A' ? r.a : r.b), lose = sideLabel(w === 'A' ? r.b : r.a);
+  const hi = Math.max(hd.a, hd.b), lo = Math.min(hd.a, hd.b);
+  return '🏆 ' + win + ' beat ' + lose + ' ' + hi + '–' + lo + ' in ' + (sportInfo[r.sport] ? sportInfo[r.sport].name : r.sport)
+    + '. Scored with DuelPoin: ' + matchLinkUrl(r);
 }
+export const linkOf = r => matchLinkUrl(r);
+
+export async function cardBlob(r, size) { return cardToBlob(await drawResultCard(cardData(r, size))); }
 
 function download(blob, name) {
   const url = URL.createObjectURL(blob), a = document.createElement('a');
@@ -32,24 +35,24 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); return true; } catch (e) { return false; }
+export async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* fall through */ }
+  try {                                                                       // older browsers / not allowed: a hidden textarea
+    const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+    document.body.append(t); t.select(); const ok = document.execCommand && document.execCommand('copy'); t.remove(); return !!ok;
+  } catch (e) { return false; }
 }
 
-// Returns 'native' | 'download' | 'cancelled' | 'failed'.
-export async function shareResult(q) {
-  const text = shareText(q);
-  let blob;
-  try { blob = await cardToBlob(await drawResultCard(cardData(q))); }
-  catch (e) { toast('Could not create the result image'); return 'failed'; }
-  const file = new File([blob], 'duelpoin-result.png', { type: 'image/png' });
+export const canShareFiles = file => { try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { return false; } };
 
-  if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-    try { await navigator.share({ files: [file], text, title: 'DuelPoin result' }); return 'native'; }
-    catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }          // any other failure: fall back below
+// Share the card. Returns 'native' | 'download' | 'cancelled' | 'failed'. Cancelling the OS sheet is not an error.
+export async function shareRecord(r, size, blob) {
+  let b = blob;
+  if (!b) { try { b = await cardBlob(r, size); } catch (e) { return 'failed'; } }
+  const file = new File([b], 'duelpoin-result.png', { type: 'image/png' });
+  if (canShareFiles(file)) {
+    try { await navigator.share({ files: [file], text: shareText(r), title: 'DuelPoin result' }); return 'native'; }
+    catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }          // any other failure: fall back to the download
   }
-  download(blob, 'duelpoin-result.png');
-  const copied = await copyText(text);
-  toast(copied ? 'Image saved and the text + link copied' : 'Image saved');
-  return 'download';
+  try { download(b, 'duelpoin-result.png'); return 'download'; } catch (e) { return 'failed'; }
 }

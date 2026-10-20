@@ -33,7 +33,7 @@ let cache = null;
 // Call once at start-up with location.search. Returns { first, latest }.
 export function captureSource(search) {
   let src = null;
-  try { src = clean(new URLSearchParams(search || '').get('src')); } catch (e) {}
+  try { const q = new URLSearchParams(search || ''); src = clean(q.get('src') || q.get('ref')); } catch (e) {}   // ?ref= is an alias (share links use ?ref=share)
   if (src) {
     if (!read(localStorage, FIRST) && !legacyValue('srcFirst')) write(localStorage, FIRST, src);
     write(sessionStorage, LATEST, src);

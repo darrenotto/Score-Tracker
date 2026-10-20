@@ -1,0 +1,59 @@
+// A finished match as a link: duelpoin.com/m#<payload>. No server and no account: the result lives in the URL fragment
+// (which browsers never send to a server). Compact JSON, base64url, always under 1 KB, never contains the photo.
+//   { s: sport, m: 0 quick | 1 tournament, a: [names], b: [names], g: [[a,b,tb?], ...], w: 0 | 1, t: minutes since 2020-01-01 (UTC) }
+import { sportInfo } from './sportRules.js';
+import { siteUrl } from '../config.js';
+
+export const LINK_MAX = 1000;                                     // bytes
+const NAME_MAX = 24, EPOCH = Date.UTC(2020, 0, 1);
+
+function b64u(str) {
+  const bytes = new TextEncoder().encode(str); let s = '';
+  bytes.forEach(b => { s += String.fromCharCode(b); });
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function unb64u(p) {
+  const s = atob(p.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((p.length + 3) % 4));
+  const bytes = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+const cut = (n, max) => { const t = String(n || '').replace(/\s+/g, ' ').trim(); return t.length > max ? t.slice(0, max - 1) + '…' : t; };
+
+export function encodeMatch(r) {
+  const shrink = max => JSON.stringify({
+    s: r.sport, m: r.mode === 'tournament' ? 1 : 0, a: r.a.map(n => cut(n, max)), b: r.b.map(n => cut(n, max)),
+    g: r.games.slice(0, 9).map(g => (g.tb != null ? [g.a, g.b, g.tb] : [g.a, g.b])), w: r.winner === 'B' ? 1 : 0,
+    t: Math.max(0, Math.round((Date.parse(r.at) - EPOCH) / 60000)),
+  });
+  let p = b64u(shrink(NAME_MAX));
+  if (p.length > LINK_MAX) p = b64u(shrink(10));                  // absurdly long names: shorten them rather than fail
+  return p;
+}
+
+// The payload -> a record-shaped object the card can draw, or null when it is not a valid match.
+export function decodeMatch(payload) {
+  try {
+    const raw = String(payload || '').replace(/^#/, '');
+    if (!raw || raw.length > 4000) return null;
+    const o = JSON.parse(unb64u(raw));
+    if (!o || !sportInfo[o.s] || !Array.isArray(o.a) || !Array.isArray(o.b) || !o.a.length || !o.b.length || o.a.length > 2 || o.b.length > 2) return null;
+    if (!Array.isArray(o.g) || !o.g.length || o.g.length > 9 || (o.w !== 0 && o.w !== 1)) return null;
+    const str = n => typeof n === 'string' && n.trim().length > 0 && n.length <= 60;
+    if (!o.a.every(str) || !o.b.every(str)) return null;
+    const num = n => Number.isInteger(n) && n >= 0 && n <= 999;
+    const games = [];
+    for (const g of o.g) {
+      if (!Array.isArray(g) || g.length < 2 || g.length > 3 || !g.every(num)) return null;
+      games.push(g.length === 3 ? { a: g[0], b: g[1], tb: g[2] } : { a: g[0], b: g[1] });
+    }
+    const t = Number.isFinite(o.t) ? o.t : 0;
+    return {
+      v: 1, id: '', sport: o.s, mode: o.m === 1 ? 'tournament' : 'quick', rules: {}, format: o.a.length === 2 ? 'doubles' : 'singles',
+      a: o.a.map(n => n.trim()), b: o.b.map(n => n.trim()), games, winner: o.w === 1 ? 'B' : 'A', early: false,
+      at: new Date(EPOCH + t * 60000).toISOString(), sec: 0,
+    };
+  } catch (e) { return null; }
+}
+
+export const matchLinkUrl = (r, ref) => siteUrl() + '/m' + (ref === false ? '' : '?ref=share') + '#' + encodeMatch(r);

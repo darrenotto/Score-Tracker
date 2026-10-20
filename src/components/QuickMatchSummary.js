@@ -3,11 +3,9 @@ import { scoreLine } from '../logic/scoreLogic.js';
 import { sportInfo } from '../logic/sportRules.js';
 import { getRules } from '../logic/sports.js';
 import { quickWinner, quickName, durationMin, gameNumber, seriesText } from '../logic/quickMatch.js';
-import { shareText } from '../logic/shareResult.js';
 import { cardDate } from '../logic/resultCard.js';
 
 export const quickDurationMin = durationMin;
-export const quickShareText = q => shareText(q);
 
 // The Quick Match result screen: winner, final score, who/what/when, photos, and the three things to do next.
 // o: { q, swap, onRate(n)? (only passed when the rating row should show), onSwap(bool), onShare(), onRematch(), onNewMatch(), onUndo(), onDeletePhoto(index) }
@@ -19,6 +17,7 @@ export function QuickMatchSummary(o) {
     players: ((w === 'A' ? q.playersA : q.playersB) || []).join(' & '),
     score: scoreLine(g, ' – '),
     series: [tennis ? 'Set ' + gameNumber(q) : null, seriesText(q, true) || null].filter(Boolean).join('  ·  ') || null,
+    lines: o.h2h ? [o.h2h.record, o.h2h.streak].filter(Boolean) : null,
     meta: sportInfo[q.sport].name + '  ·  ' + q.nameA + ' vs ' + q.nameB + '  ·  ' + cardDate(q.endTime) + '  ·  ' + durationMin(q) + ' min',
     photos: q.photos, onDeletePhoto: o.onDeletePhoto,
     rating: o.onRate ? { onRate: o.onRate } : null,

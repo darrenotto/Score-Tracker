@@ -76,6 +76,13 @@ const ASSETS = [
   'src/logic/courtAssignmentLogic.js',
   'src/logic/deepLinks.js',
   'src/logic/keys.js',
+  'src/matchPage.js',
+  'm.html',
+  'src/components/HistoryScreen.js',
+  'src/components/ShareSheet.js',
+  'src/components/NameChips.js',
+  'src/logic/matchLink.js',
+  'src/logic/matchLog.js',
   'src/logic/feedback.js',
   'src/logic/feedbackLogic.js',
   'src/logic/matchCompletionLogic.js',
@@ -126,7 +133,7 @@ self.addEventListener('activate', e => {
 
 // A page address with no file extension (/, /padel, /table-tennis) is the app shell, EXCEPT the static pages
 // (/about, /privacy, /contact, /rules/<sport>): those are real HTML files and must not be answered with the app.
-const STATIC_PAGE = /^\/(about|privacy|contact|terms|rules|rules\/[a-z-]+)\/?$/;
+const STATIC_PAGE = /^\/(about|privacy|contact|terms|m|rules|rules\/[a-z-]+)\/?$/;
 const isShellPath = p => !STATIC_PAGE.test(p) && (p === '/' || !/\.[a-z0-9]+$/i.test(p));
 const staticFile = p => { const m = STATIC_PAGE.exec(p); return m ? '/' + m[1] + (m[1] === 'rules' ? '/index.html' : '.html') : null; };
 

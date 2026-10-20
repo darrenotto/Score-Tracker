@@ -1,5 +1,5 @@
 // Camera + image helpers. Photos are downscaled JPEG data URLs (~40-120KB) so ~30 fit in localStorage.
-const MAX_DIM = 960;
+const MAX_DIM = 1080;
 const QUALITY = 0.7;
 
 export const cameraSupported = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);

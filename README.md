@@ -90,3 +90,12 @@ tablet sizes, portrait and landscape.
 - Basketball is +1 per tap (tap twice for a two-pointer).
 - Camera needs HTTPS (or localhost); otherwise the app falls back to the file/camera picker.
 - The service worker serves cached files first and updates in the background, so a deploy shows on the second load.
+
+## Community loop (match history, share card, head-to-head, shareable link)
+- **Storage**: every key is versioned `duelpoin.<name>.v1` (see `src/logic/keys.js`). On first start the old ScoreTracker keys (`st2.*`, `st_*`) are copied to the new ones; the old keys are never deleted and are still read as a fallback.
+- **Match log** (`duelpoin.matches.v1`, `src/logic/matchLog.js`): each completed Quick Match game and each finished Tournament series is saved once with a UUID, sport, mode, rules, both sides as name arrays (1 name singles, 2 doubles), game/set scores, winner, ISO UTC time and an optional photo (max 1080px, JPEG 0.7). Unfinished matches are never saved; "Wrong tap? Undo" removes the entry until the match ends again. Storage full: the match is saved without its photo. Over ~4 MB the History screen offers to remove old photos (scores stay).
+- **Derived, never hand-edited**: recent-player chips (12 distinct names, default names such as Left/Right are skipped), head-to-head, streaks and Rivals are all computed from the log, so deleting a match updates them.
+- **Share card** (`resultCard.js`, `ShareSheet.js`): preview sheet with Post 4:5 (1080x1350) and Story 9:16 (1080x1920). Share uses the phone's share sheet with the PNG; where files cannot be shared the button saves the PNG and "Copy link" always works. Works offline.
+- **Shareable link** (`matchLink.js`, `m.html`, `src/matchPage.js`): `duelpoin.com/m?ref=share#<base64url JSON>` (under 1 KB, no photo, never sent to a server). The `/m` page draws a read-only card and a "Score your own match" button; an invalid link shows a friendly message. `?ref=` is an alias of `?src=`.
+- **Analytics** (`analytics.js`, Umami, cookieless, off until `UMAMI_WEBSITE_ID` is set in `src/config.js`): `match_started {sport,mode}`, `match_completed {sport,mode,has_photo}`, `share_tapped {sport}`, `share_completed {method: native|download|copy_link}`, `share_link_opened`, `share_cta_clicked`, `rematch_tapped {sport}`, `history_opened {matches_count}`. No names, scores or photos are ever sent.
+- **Gate for Tier 2** (sign-in, groups, kudos, Elo on Supabase): share rate of at least 5% (`share_completed / match_completed`) across at least 100 completed matches. Do not start Tier 2 before that.

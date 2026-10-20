@@ -26,7 +26,7 @@ import re
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 BRAND = "DuelPoin"
 DEFAULT_SITE = "https://duelpoin.com"
-UPDATED = "15 October 2026"
+UPDATED = "20 October 2026"
 
 HOME = {
     "title": f"{BRAND} — Free Score Keeper for Badminton, Padel, Tennis & More",
@@ -155,7 +155,18 @@ def page(site, path, title, description, body, pid, extra_head="", extra_body=""
 """
 
 
+# ---------------------------------------------------------------- shared match page (/m): filled in by src/matchPage.js from the URL fragment
+def m_body():
+    return '<div id="match-view"><h1>Match result</h1><p class="lead">Loading the result\u2026</p><noscript><p>This page needs JavaScript to show the result.</p></noscript></div>'
+
+
 # ---------------------------------------------------------------- privacy / about / contact
+def umami_note():
+    if not config_value("UMAMI_WEBSITE_ID"):
+        return ""
+    return "\n<p>We also use Umami, a cookieless analytics tool, to count anonymous events such as a match being completed or a result being shared. These events never include names, scores or photos.</p>"
+
+
 def privacy_body():
     return f"""<h1>Privacy Policy</h1>
 <p class="meta">Last updated {UPDATED}</p>
@@ -168,7 +179,10 @@ def privacy_body():
 <p>If you send a message through the contact form, or feedback from inside the app, what you type (and your email address, only if you enter one) is delivered to us by <strong>Formspree</strong>, a third-party form service. Formspree's handling of that data is described in its <a href="https://formspree.io/legal/privacy-policy/" rel="noopener">privacy policy</a>. We use messages only to answer you and to improve {BRAND}.</p>
 
 <h2>Visit statistics</h2>
-<p>We use Vercel Web Analytics to count visits to this site. It does not use cookies.</p>
+<p>We use Vercel Web Analytics to count visits to this site. It does not use cookies.</p>{umami_note()}
+
+<h2>Match history and shared links</h2>
+<p>Every finished match, with the names you typed and an optional photo, is saved only on your device so you can see your history and head-to-head records. Clearing your browser data removes it. When you tap Share, the result card is made on your device. A shared link contains the result (names, score and date, never the photo) after the # sign, which browsers do not send to any server.</p>
 
 <h2>Advertising (Google AdSense)</h2>
 <p>{BRAND} may show ads from Google AdSense. Third-party vendors, including Google, use cookies to serve ads based on a user's prior visits to this website or other websites. Google's use of advertising cookies enables it and its partners to serve ads to you based on your visit to this site and/or other sites on the Internet.</p>
@@ -443,6 +457,8 @@ def main():
     write("about.html", page(site, "/about", f"About {BRAND} — Free Score Keeper for Casual Sport", f"{BRAND} is a free, no-sign-up score keeper for casual badminton, padel, tennis, volleyball, table tennis, squash and basketball players.", about_body(), pid))
     write("contact.html", page(site, "/contact", f"Contact {BRAND}", f"Contact the {BRAND} team: send feedback, report a bug or ask for a house-rule or a sport.", contact_body(endpoint), pid,
                                extra_body='<script type="module" src="/src/contactPage.js"></script>\n'))
+    write("m.html", page(site, "/m", f"Match result | {BRAND}", f"A match result shared from {BRAND}, the free score keeper for badminton, padel, tennis and more.", m_body(), pid,
+                         extra_head='<meta name="robots" content="noindex">\n', extra_body='<script type="module" src="/src/matchPage.js"></script>\n'))
     write("terms.html", page(site, "/terms", f"Terms of Use | {BRAND}", f"Terms of use for {BRAND}: free to use, provided as-is, and no guarantee of score accuracy.", terms_body(), pid))
 
     # rules pages

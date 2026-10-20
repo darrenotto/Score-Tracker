@@ -28,6 +28,7 @@ export function WinnerView(o) {
       o.players ? h('div', { class: 'qm-win-sub' }, o.players) : null,
       h('div', { class: 'qm-win-score' }, o.score),
       o.series ? h('div', { class: 'qm-win-series' }, o.series) : null,
+      o.lines && o.lines.length ? o.lines.map(l => h('div', { class: 'qm-win-h2h' }, l)) : null,
       o.meta ? h('div', { class: 'qm-win-meta' }, o.meta) : null,
       o.rating ? ratingRow(o.rating.onRate) : null),
     h('div', { class: 'qm-win-side' },

@@ -2,6 +2,7 @@ import { h } from '../dom.js';
 import { TargetPicker } from './TargetPicker.js';
 import { ServeSetup } from './ServeSetup.js';
 import { RadioGroup } from './Radio.js';
+import { withChips } from './NameChips.js';
 
 export const newQuickDraft = () => ({
   nameA: 'Team A', nameB: 'Team B', format: 'singles',
@@ -12,11 +13,11 @@ export const newQuickDraft = () => ({
 // The draft is mutated as the user types.
 export function QuickMatchSetup(o) {
   const d = o.draft;
-  const name = (label, key) => h('label', { class: 'field' }, h('span', {}, label),
+  const name = (label, key) => withChips(h('label', { class: 'field' }, h('span', {}, label),
     h('input', { type: 'text', value: d[key], maxLength: 30, required: true, placeholder: label, oninput: e => { d[key] = e.target.value; } }),
-    h('small', { class: 'muted' }, 'Display name only'));
-  const player = (label, arr, i) => h('label', { class: 'field' }, h('span', {}, label),
-    h('input', { type: 'text', value: arr[i], maxLength: 30, required: true, placeholder: label, oninput: e => { arr[i] = e.target.value; } }));
+    h('small', { class: 'muted' }, 'Display name only')), o.sport);
+  const player = (label, arr, i) => withChips(h('label', { class: 'field' }, h('span', {}, label),
+    h('input', { type: 'text', value: arr[i], maxLength: 30, required: true, placeholder: label, oninput: e => { arr[i] = e.target.value; } })), o.sport);
 
   // Doubles needs player names so we can say WHICH player is serving.
   const doubles = d.format === 'doubles';
