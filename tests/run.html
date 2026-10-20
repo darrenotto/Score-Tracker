@@ -14,10 +14,11 @@
   import { run as runFeedback } from './feedbackSim.js';
   import { run as runTennis } from './tennisRulesSim.js';
   import { run as runSite } from './siteSim.js';
+  import { run as runMig } from './migrationSim.js';
   const t0 = performance.now();
   try {
-    const a = runSocial(), b = runUndo(), c = runQuick(), d = runAnalytics(), e = await runSeo(), f = await runFeedback(), g = runTennis(), st = await runSite();
-    const r = { total: a.total + b.total + c.total + d.total + e.total + f.total + g.total + st.total, passed: a.passed + b.passed + c.passed + d.passed + e.passed + f.passed + g.passed + st.passed, failed: a.failed + b.failed + c.failed + d.failed + e.failed + f.failed + g.failed + st.failed, fails: a.fails.concat(b.fails, c.fails, d.fails, e.fails, f.fails, g.fails, st.fails), stats: { social: a.stats, undo: b.stats, quick: c.stats, analytics: d.stats, seo: e.stats }, parts: { social: [a.passed, a.total], undo: [b.passed, b.total], quick: [c.passed, c.total], analytics: [d.passed, d.total], seo: [e.passed, e.total], feedback: [f.passed, f.total], tennis: [g.passed, g.total], site: [st.passed, st.total] } };
+    const a = runSocial(), b = runUndo(), c = runQuick(), d = runAnalytics(), e = await runSeo(), f = await runFeedback(), g = runTennis(), st = await runSite(), mg = runMig();
+    const r = { total: a.total + b.total + c.total + d.total + e.total + f.total + g.total + st.total + mg.total, passed: a.passed + b.passed + c.passed + d.passed + e.passed + f.passed + g.passed + st.passed + mg.passed, failed: a.failed + b.failed + c.failed + d.failed + e.failed + f.failed + g.failed + st.failed + mg.failed, fails: a.fails.concat(b.fails, c.fails, d.fails, e.fails, f.fails, g.fails, st.fails, mg.fails), stats: { social: a.stats, undo: b.stats, quick: c.stats, analytics: d.stats, seo: e.stats }, parts: { social: [a.passed, a.total], undo: [b.passed, b.total], quick: [c.passed, c.total], analytics: [d.passed, d.total], seo: [e.passed, e.total], feedback: [f.passed, f.total], tennis: [g.passed, g.total], site: [st.passed, st.total], migration: [mg.passed, mg.total] } };
     window.__results = r;
     const s = document.getElementById('status');
     s.textContent = r.passed + ' / ' + r.total + ' checks passed in ' + Math.round(performance.now() - t0) + ' ms';

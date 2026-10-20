@@ -3,8 +3,9 @@
 // If the player is offline or the request fails, the message waits in localStorage and is retried later: no errors are shown.
 import { FEEDBACK_ENDPOINT, APP_VERSION } from '../config.js';
 import { getSource } from './deepLinks.js';
+import { KEYS } from './keys.js';
 
-const K = { finished: 'st_matches_finished', snooze: 'st_feedback_snooze_until', queue: 'st_feedback_queue' };
+const K = { finished: KEYS.fbFinished, snooze: KEYS.fbSnooze, queue: KEYS.fbQueue };
 const DAY = 86400000, QUEUE_MAX = 20;
 
 // swapped out in tests

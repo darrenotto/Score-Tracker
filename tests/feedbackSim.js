@@ -21,8 +21,8 @@ export async function run() {
   snoozeFeedback(30); check(isSnoozed() && !shouldShowRating(), 'hidden right after Send / Not now');
   clock += 29 * DAY; check(!shouldShowRating(), 'still hidden on day 29');
   clock += 2 * DAY; check(shouldShowRating() && !isSnoozed(), 'back on day 31');
-  store.setItem('st_matches_finished', 'garbage'); check(matchesFinished() === 0, 'a corrupted counter reads as 0');
-  store.setItem('st_matches_finished', '5');
+  store.setItem('duelpoin.feedbackFinished.v1', 'garbage'); check(matchesFinished() === 0, 'a corrupted counter reads as 0');
+  store.setItem('duelpoin.feedbackFinished.v1', '5');
 
   // --- form rules ---
   check(!canSend({ rating: 0, comment: '' }) && !canSend({ rating: 0, comment: 'hi' }) && !canSend({ rating: 0, comment: '  ab ' }), 'send needs a rating or 3+ characters');
@@ -67,8 +67,8 @@ export async function run() {
   check(r.dropped && calls.length === 0 && queued().length === 0, 'honeypot filled: nothing sent, nothing queued');
 
   // corrupted queue never throws
-  store.setItem('st_feedback_queue', '{not json'); check(queued().length === 0 && (await flushQueue()) === 0, 'a corrupted queue is ignored');
-  store.setItem('st_feedback_queue', '[]');
+  store.setItem('duelpoin.feedbackQueue.v1', '{not json'); check(queued().length === 0 && (await flushQueue()) === 0, 'a corrupted queue is ignored');
+  store.setItem('duelpoin.feedbackQueue.v1', '[]');
 
   // endpoint still the placeholder: kept safe until it is set up
   setTestEnv({ storage: store, fetch: fakeFetch, now: () => clock, endpoint: 'https://formspree.io/f/XXXXXXX' }); calls = [];

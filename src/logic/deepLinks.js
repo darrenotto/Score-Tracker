@@ -22,7 +22,8 @@ export const seoTitle = key => (NAMES[key] ? NAMES[key] + ' Score Keeper ' + Str
 
 // ---------- source tracking ----------
 // first touch: stored once in localStorage and never overwritten. latest: kept for this browser session.
-const FIRST = 'st2.srcFirst', LATEST = 'st2.srcLatest';
+import { KEYS, legacyValue } from './keys.js';
+const FIRST = KEYS.srcFirst, LATEST = KEYS.srcLatest;
 const clean = v => { const s = String(v || '').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 60); return s || null; };
 const read = (store, key) => { try { return store.getItem(key); } catch (e) { return null; } };
 const write = (store, key, v) => { try { store.setItem(key, v); } catch (e) {} };
@@ -34,10 +35,10 @@ export function captureSource(search) {
   let src = null;
   try { src = clean(new URLSearchParams(search || '').get('src')); } catch (e) {}
   if (src) {
-    if (!read(localStorage, FIRST)) write(localStorage, FIRST, src);
+    if (!read(localStorage, FIRST) && !legacyValue('srcFirst')) write(localStorage, FIRST, src);
     write(sessionStorage, LATEST, src);
   }
-  cache = { first: read(localStorage, FIRST), latest: read(sessionStorage, LATEST) };
+  cache = { first: read(localStorage, FIRST) || legacyValue('srcFirst'), latest: read(sessionStorage, LATEST) };
   return cache;
 }
 

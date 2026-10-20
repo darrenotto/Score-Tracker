@@ -7,7 +7,7 @@ export function run() {
   const check = (ok, name) => { total++; if (ok) passed++; else if (fails.length < 40) fails.push(name); };
 
   // the real site starts with the placeholder ID: analytics must be off
-  check(analyticsEnabled() === false, 'placeholder measurement ID keeps analytics off');
+  check(analyticsEnabled() === false, 'empty Umami website ID keeps analytics off');
 
   const sent = [];
   setSink((n, p) => sent.push([n, p]));
@@ -27,18 +27,18 @@ export function run() {
   check(!('junk' in sent[3][1]) && !('nothing' in sent[3][1]) && sent[3][1].method === 'native', 'undefined/null params are dropped');
 
   // source params: first touch + latest, when present
-  try { localStorage.removeItem('st2.srcFirst'); sessionStorage.removeItem('st2.srcLatest'); } catch (e) {}
+  try { localStorage.removeItem('duelpoin.srcFirst.v1'); sessionStorage.removeItem('duelpoin.srcLatest.v1'); } catch (e) {}
   captureSource('?src=court-gor-senayan');
   captureSource('?src=tiktok');
   track('rematch_clicked');
   const last = sent[sent.length - 1][1];
   check(last.src_first === 'court-gor-senayan' && last.src_latest === 'tiktok', 'first-touch is kept, latest is updated');
-  try { localStorage.removeItem('st2.srcFirst'); sessionStorage.removeItem('st2.srcLatest'); } catch (e) {}
+  try { localStorage.removeItem('duelpoin.srcFirst.v1'); sessionStorage.removeItem('duelpoin.srcLatest.v1'); } catch (e) {}
 
   // never throws: a failing sink, a failing context provider, weird params
   let threw = false;
   try {
-    setSink(() => { throw new Error('gtag blew up'); });
+    setSink(() => { throw new Error('sink blew up'); });
     track('match_resumed');
     setSink((n, p) => sent.push([n, p]));
     setContextProvider(() => { throw new Error('no context'); });
@@ -47,15 +47,15 @@ export function run() {
     track(undefined);
     track('y', 'not an object');
   } catch (e) { threw = true; }
-  check(!threw, 'track never throws (blocked gtag, broken context, odd input)');
+  check(!threw, 'track never throws (blocked sink, broken context, odd input)');
   check(recentEvents().length > 0 && recentEvents().length <= 50, 'recent log is kept and bounded');
 
-  // gtag missing entirely (ad blocker): default path does nothing
+  // Umami missing entirely (ad blocker or no ID): default path does nothing
   setSink(null);
-  const g = window.gtag; delete window.gtag;
+  const g = window.umami; delete window.umami;
   let threw2 = false;
   try { track('match_started'); } catch (e) { threw2 = true; }
-  check(!threw2, 'no gtag on the page: no error');
-  if (g) window.gtag = g;
+  check(!threw2, 'no umami on the page: no error');
+  if (g) window.umami = g;
   return { total, passed, failed: total - passed, fails, stats: { events: sent.length } };
 }

@@ -3,8 +3,10 @@
 // The public address of the site, used on share cards and in shared links. Always the real domain.
 export const SITE_URL = 'https://duelpoin.com';
 
-// Google Analytics 4 measurement ID (Admin > Data streams > your web stream). While it is the placeholder, analytics are off.
-export const GA_MEASUREMENT_ID = 'G-XXXXXXX';
+// Umami (cookieless product analytics): create a website at cloud.umami.is (or self-host) and paste its Website ID here.
+// Empty = analytics off. The script address only changes if you self-host.
+export const UMAMI_WEBSITE_ID = '';
+export const UMAMI_SCRIPT_SRC = 'https://cloud.umami.is/script.js';
 
 // Where feedback goes: create a free form at formspree.io, copy its address here. Formspree emails you every submission.
 // (If it is ever set back to a placeholder, feedback is kept on the player's device and sent once a real address is set.)

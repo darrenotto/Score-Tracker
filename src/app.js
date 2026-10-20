@@ -12,6 +12,7 @@ import { track, initAnalytics, setContextProvider } from './logic/analytics.js';
 import { newGame, addPoint, undoPoint, scoreLine } from './logic/scoreLogic.js';
 import * as T from './logic/tournamentLogic.js';
 import * as store from './logic/storageLogic.js';
+import { migrateStorage } from './logic/keys.js';
 import { guestUser } from './logic/authLogic.js';
 import { beep, buzz, share } from './logic/feedback.js';
 import { Header } from './components/Header.js';
@@ -49,6 +50,7 @@ import { hasPlayer } from './logic/playerQueueLogic.js';
 const app = document.getElementById('app');
 
 // ---------- state ----------
+migrateStorage();                                     // old ScoreTracker keys -> versioned duelpoin.*.v1 keys (copy only, nothing is deleted)
 let prefs = Object.assign({ dark: null, sound: true, user: null, screen: null, lastSport: null, targets: {}, noAd: {} }, store.loadPrefs());
 let quick = migrateQuick(store.loadQuick());          // null | the quick match in progress / just finished
 let tournament = store.loadTournamentFromStorage();
