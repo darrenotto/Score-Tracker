@@ -1,7 +1,7 @@
 // Community Loop checks: the match log, recent players, head-to-head, rivals and the shareable match link.
 import { KEYS } from '../src/logic/keys.js';
 import * as L from '../src/logic/matchLog.js';
-import { encodeMatch, decodeMatch, LINK_MAX, matchLinkUrl } from '../src/logic/matchLink.js';
+import { encodeMatch, decodeMatch, LINK_MAX, matchLinkUrl, payloadFromLocation } from '../src/logic/matchLink.js';
 import { cardData, shareText, whatsappText, whatsappUrl } from '../src/logic/shareResult.js';
 import { clipName } from '../src/logic/resultCard.js';
 import { newGame } from '../src/logic/scoreLogic.js';
@@ -125,14 +125,15 @@ export function run() {
     let ok; try { ok = decodeMatch(bad) === null; } catch (e) { ok = false; }
     check(ok, 'invalid payload #' + i + ' gives null, not an error');
   });
-  check(matchLinkUrl(lk).indexOf('/m?ref=share#') > 0 && matchLinkUrl(lk).length < 1100, 'the shared URL is duelpoin.com/m?ref=share#payload');
+  check(/^https:\/\/duelpoin\.com\/m\?d=[A-Za-z0-9_-]+&ref=share$/.test(matchLinkUrl(lk)) && matchLinkUrl(lk).length < 1100, 'the shared URL is duelpoin.com/m?d=<payload>&ref=share (payload in the query string, so previews can show the match)');
+  check(decodeMatch(payloadFromLocation({ search: '?d=' + encodeMatch(lk) + '&ref=share', hash: '' })).a[0] === 'Budi' && decodeMatch(payloadFromLocation({ search: '?ref=share', hash: '#' + encodeMatch(lk) })).a[0] === 'Budi', 'both the new ?d= and the old #payload links are read');
   check(shareText(lk).indexOf('Budi beat Andi 21–15 in Badminton') >= 0, 'share text names the winner and score');
 
   // ---- WhatsApp text (G4) and the default-name check behind "Who played?" (G2)
   const wa = whatsappText(lk);
-  check(/^🏸 Budi beat Andi 21–15 — scored with DuelPoin https:\/\/duelpoin\.com\/m\?ref=wa#/.test(wa), 'WhatsApp text: winner, score, link with ref=wa');
+  check(/^🏸 Budi beat Andi 21–15 — scored with DuelPoin https:\/\/duelpoin\.com\/m\?d=[A-Za-z0-9_-]+&ref=wa$/.test(wa), 'WhatsApp text: winner, score, link with ref=wa');
   check(whatsappUrl(lk).indexOf('https://wa.me/?text=') === 0 && decodeURIComponent(whatsappUrl(lk).slice(20)) === wa, 'wa.me link carries the encoded message');
-  check(matchLinkUrl(lk, false).indexOf('?ref') < 0 && matchLinkUrl(lk, 'wa').indexOf('?ref=wa#') > 0, 'link ref can be share, wa or none');
+  check(matchLinkUrl(lk, false).indexOf('?ref') < 0 && matchLinkUrl(lk, 'wa').endsWith('&ref=wa'), 'link ref can be share, wa or none');
   check(L.isPlaceholder('Left') && L.isPlaceholder('Right') && L.isPlaceholder('Team A') && L.isPlaceholder(' team b ') && !L.isPlaceholder('Darren'), 'default names are recognised, real names are not');
 
   // ---- card data + names

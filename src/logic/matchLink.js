@@ -1,5 +1,6 @@
-// A finished match as a link: duelpoin.com/m#<payload>. No server and no account: the result lives in the URL fragment
-// (which browsers never send to a server). Compact JSON, base64url, always under 1 KB, never contains the photo.
+// A finished match as a link: duelpoin.com/m?d=<payload>&ref=share. No account and no database: the result lives in the link itself,
+// as compact JSON in base64url, always under 1 KB, never containing the photo. It is in the query string (not the #) so the server can
+// put the match's own title and image into the page for WhatsApp / Facebook previews. Old links with the payload after the # still work.
 //   { s: sport, m: 0 quick | 1 tournament, a: [names], b: [names], g: [[a,b,tb?], ...], w: 0 | 1, t: minutes since 2020-01-01 (UTC) }
 import { sportInfo } from './sportRules.js';
 import { siteUrl } from '../config.js';
@@ -39,9 +40,9 @@ export function decodeMatch(payload) {
     const o = JSON.parse(unb64u(raw));
     if (!o || !sportInfo[o.s] || !Array.isArray(o.a) || !Array.isArray(o.b) || !o.a.length || !o.b.length || o.a.length > 2 || o.b.length > 2) return null;
     if (!Array.isArray(o.g) || !o.g.length || o.g.length > 9 || (o.w !== 0 && o.w !== 1)) return null;
-    const str = n => typeof n === 'string' && n.trim().length > 0 && n.length <= 60;
+    const str = n => typeof n === 'string' && n.trim().length > 0 && n.length <= 30;
     if (!o.a.every(str) || !o.b.every(str)) return null;
-    const num = n => Number.isInteger(n) && n >= 0 && n <= 999;
+    const num = n => Number.isInteger(n) && n >= 0 && n <= 200;
     const games = [];
     for (const g of o.g) {
       if (!Array.isArray(g) || g.length < 2 || g.length > 3 || !g.every(num)) return null;
@@ -57,4 +58,7 @@ export function decodeMatch(payload) {
 }
 
 // ref: where the link is shared to ('share' by default, 'wa' for WhatsApp); false = no ref at all
-export const matchLinkUrl = (r, ref) => siteUrl() + '/m' + (ref === false ? '' : '?ref=' + (ref || 'share')) + '#' + encodeMatch(r);
+export const matchLinkUrl = (r, ref) => siteUrl() + '/m?d=' + encodeMatch(r) + (ref === false ? '' : '&ref=' + (ref || 'share'));
+
+// The payload of a /m address: ?d= first, else the old #payload form.
+export const payloadFromLocation = loc => { try { return new URLSearchParams(loc.search || '').get('d') || String(loc.hash || '').replace(/^#/, ''); } catch (e) { return ''; } };

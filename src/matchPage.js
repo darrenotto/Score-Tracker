@@ -1,6 +1,6 @@
 // The /m page: a shared match result, read-only. The result is in the URL fragment (duelpoin.com/m#payload), so there is no
 // server and no account. A bad or cut-off link shows a friendly message instead of a broken page.
-import { decodeMatch } from './logic/matchLink.js';
+import { decodeMatch, payloadFromLocation } from './logic/matchLink.js';
 import { cardData } from './logic/shareResult.js';
 import { drawResultCard } from './logic/resultCard.js';
 import { sportInfo } from './logic/sportRules.js';
@@ -40,6 +40,6 @@ async function show(rec) {
 captureSource(location.search);
 initAnalytics();
 try { const ref = new URLSearchParams(location.search).get('ref'); if (ref === 'share' || ref === 'wa') track('shared_link_opened'); } catch (e) { /* ignore */ }
-const rec = decodeMatch(location.hash);
+const rec = decodeMatch(payloadFromLocation(location));
 if (!rec) showError(); else show(rec).catch(showError);
-window.addEventListener('hashchange', () => { const r = decodeMatch(location.hash); if (!r) showError(); else show(r).catch(showError); });
+window.addEventListener('hashchange', () => { const r = decodeMatch(payloadFromLocation(location)); if (!r) showError(); else show(r).catch(showError); });

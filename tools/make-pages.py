@@ -457,8 +457,12 @@ def main():
     write("about.html", page(site, "/about", f"About {BRAND} — Free Score Keeper for Casual Sport", f"{BRAND} is a free, no-sign-up score keeper for casual badminton, padel, tennis, volleyball, table tennis, squash and basketball players.", about_body(), pid))
     write("contact.html", page(site, "/contact", f"Contact {BRAND}", f"Contact the {BRAND} team: send feedback, report a bug or ask for a house-rule or a sport.", contact_body(endpoint), pid,
                                extra_body='<script type="module" src="/src/contactPage.js"></script>\n'))
-    write("m.html", page(site, "/m", f"Match result | {BRAND}", f"A match result shared from {BRAND}, the free score keeper for badminton, padel, tennis and more.", m_body(), pid,
-                         extra_head='<meta name="robots" content="noindex">\n', extra_body='<script type="module" src="/src/matchPage.js"></script>\n'))
+    # /m is served by the function api/m.js (it puts each match's own title and image into the <head>). m-view.html is the same page as a plain
+    # file: the service worker caches it for offline and returning visitors, and api/_m-template.js embeds it as the template.
+    m_html = page(site, "/m", f"Match result | {BRAND}", f"A match result shared from {BRAND}, the free score keeper for badminton, padel, tennis and more.", m_body(), pid,
+                  extra_head='<meta name="robots" content="noindex">\n', extra_body='<script type="module" src="/src/matchPage.js"></script>\n')
+    write("m-view.html", m_html)
+    write("api/_m-template.js", "// Written by tools/make-pages.py: do not edit by hand.\nexport const TEMPLATE = " + json.dumps(m_html, ensure_ascii=False) + ";\n")
     write("terms.html", page(site, "/terms", f"Terms of Use | {BRAND}", f"Terms of use for {BRAND}: free to use, provided as-is, and no guarantee of score accuracy.", terms_body(), pid))
 
     # rules pages

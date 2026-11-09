@@ -9,6 +9,7 @@
     }
   ],
   "rewrites": [
+    { "source": "/m", "destination": "/api/m" },
     { "source": "/badminton", "destination": "/badminton.html" },
     { "source": "/volleyball", "destination": "/volleyball.html" },
     { "source": "/tennis", "destination": "/tennis.html" },

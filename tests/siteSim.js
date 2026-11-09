@@ -99,7 +99,7 @@ export async function run() {
   check(man.name === 'DuelPoin' && man.short_name === 'DuelPoin' && man.start_url === '/' && man.scope === '/', 'manifest name, short_name, start_url, scope');
   const sw = (await text('/sw.js')).body;
   check(/const CACHE = 'duelpoin-v\d+'/.test(sw) && /caches\.delete/.test(sw) && !/scoretracker/i.test(sw), 'service worker: new cache name, deletes old caches');
-  check(/pathname === '\/ads\.txt' \|\| url\.pathname\.indexOf\('\/_vercel\/insights\/'\) === 0\) return/.test(sw) && /url\.origin !== location\.origin\) return/.test(sw), 'service worker leaves /ads.txt, /_vercel/insights/ and every Google domain alone');
+  check(/pathname === '\/ads\.txt' \|\| url\.pathname\.indexOf\('\/_vercel\/insights\/'\) === 0 \|\| url\.pathname\.indexOf\('\/api\/'\) === 0\) return/.test(sw) && /url\.origin !== location\.origin\) return/.test(sw), 'service worker leaves /ads.txt, /_vercel/insights/, /api/ and every Google domain alone');
   check(!/googlesyndication|doubleclick/.test(sw), 'service worker never mentions or caches ad domains');
   // clean URLs make Vercel answer /index.html and /privacy.html with a redirect; a redirected response given to a page navigation is a network error (ERR_FAILED)
   check(/await plain\(res\)/.test(sw) && /plain\(res\)/.test(sw.slice(sw.indexOf("addEventListener('fetch'"))), 'service worker stores and serves only plain (non-redirected) copies');

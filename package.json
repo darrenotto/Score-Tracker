@@ -1,0 +1,10 @@
+{
+  "name": "duelpoin",
+  "private": true,
+  "description": "DuelPoin is a static site. This file only exists so Vercel can install the one dependency used by the /api functions (link previews).",
+  "type": "module",
+  "scripts": { "test:api": "node --conditions=edge --import ./tests/_wasm-register.mjs tests/api.test.mjs" },
+  "dependencies": {
+    "@vercel/og": "0.8.5"
+  }
+}

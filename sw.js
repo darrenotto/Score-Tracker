@@ -77,7 +77,7 @@ const ASSETS = [
   'src/logic/deepLinks.js',
   'src/logic/keys.js',
   'src/matchPage.js',
-  'm.html',
+  'm-view.html',
   'src/components/HistoryScreen.js',
   'src/components/ShareSheet.js',
   'src/components/NameChips.js',
@@ -135,7 +135,7 @@ self.addEventListener('activate', e => {
 // (/about, /privacy, /contact, /rules/<sport>): those are real HTML files and must not be answered with the app.
 const STATIC_PAGE = /^\/(about|privacy|contact|terms|m|rules|rules\/[a-z-]+)\/?$/;
 const isShellPath = p => !STATIC_PAGE.test(p) && (p === '/' || !/\.[a-z0-9]+$/i.test(p));
-const staticFile = p => { const m = STATIC_PAGE.exec(p); return m ? '/' + m[1] + (m[1] === 'rules' ? '/index.html' : '.html') : null; };
+const staticFile = p => { const m = STATIC_PAGE.exec(p); return m ? (m[1] === 'm' ? '/m-view.html' : '/' + m[1] + (m[1] === 'rules' ? '/index.html' : '.html')) : null; };   // /m is a function on the server; offline and for returning visitors the same page is the cached m-view.html
 
 // Same-origin: answer from the cache. Files that were pre-cached are NEVER refreshed one by one: a page must always get app.js and
 // every module it imports from the same release, otherwise a deploy that renames an export leaves a phone with old + new files
@@ -148,7 +148,7 @@ const staticFile = p => { const m = STATIC_PAGE.exec(p); return m ? '/' + m[1] +
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  if (url.pathname === '/ads.txt' || url.pathname.indexOf('/_vercel/insights/') === 0) return;      // never cached or intercepted
+  if (url.pathname === '/ads.txt' || url.pathname.indexOf('/_vercel/insights/') === 0 || url.pathname.indexOf('/api/') === 0) return;      // never cached or intercepted
   const shell = e.request.mode === 'navigate' && isShellPath(url.pathname);
   const file = e.request.mode === 'navigate' ? staticFile(url.pathname) : null;      // /privacy -> /privacy.html
   const key = shell ? SHELL : file || e.request;
