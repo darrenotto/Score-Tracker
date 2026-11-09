@@ -153,8 +153,9 @@ function go(screen) {
   if (screen !== 'signin') { prefs.screen = screen; savePrefs(); }
   if (changed) {                                                              // each screen is a history entry, so the phone's Back goes one screen back
     try {
-      if (history.state && history.state.layer) history.replaceState({ screen }, '');   // a pop-up that just closed leaves its entry: reuse it
-      else history.pushState({ screen }, '');
+      const url = screen === 'sports' && location.pathname !== '/' ? '/' : undefined;     // leaving a sport link for home: the address says / again
+      if (history.state && history.state.layer) history.replaceState({ screen }, '', url);   // a pop-up that just closed leaves its entry: reuse it
+      else history.pushState({ screen }, '', url);
     } catch (e) {}
   }
   render();
@@ -368,13 +369,26 @@ function quickSetupScreen() {
 const serveConfig = () => (ctx.serve.on && tracksServe(ctx.sport)
   ? { first: ctx.serve.first, srv: ctx.serve.srv, right: ctx.serve.right } : null);
 
+// A quick match is only replaced after asking when it is still IN PROGRESS (points or photos). A finished one is already in History.
+const quickInProgress = () => !!quick && quick.status === 'playing' && (quick.game.log.length > 0 || quick.photos.length > 0);
+function askReplaceQuick(newSport, run) {
+  if (!quickInProgress()) return run();
+  const q = quick;
+  confirmModal({
+    title: 'You have a match in progress',
+    text: sportName(q.sport) + ' ' + scoreLine(q.game, ' – ') + (q.photos.length ? '. Photos from the unfinished match will be removed if you start a new one.' : '.'),
+    yes: 'Start new ' + sportName(newSport), no: 'Continue it', danger: false, onYes: run,
+    onNo: () => { track('match_resumed'); go('quick'); },
+  });
+}
+
 function startQuick() {
   const a = quickDraft.nameA.trim(), b = quickDraft.nameB.trim();
   if (!a || !b) { toast('Enter a name for both teams'); return; }
   const serve = serveConfig(), doubles = !!serve && quickDraft.format === 'doubles';
   const pa = quickDraft.playersA.slice(0, 2).map(s => s.trim()), pb = quickDraft.playersB.slice(0, 2).map(s => s.trim());
   if (doubles && (pa.some(s => !s) || pb.some(s => !s))) { toast('Enter all four player names'); return; }
-  confirmReplace(quick && (quick.game.log.length || quick.photos.length), 'quick match', () => {
+  confirmReplace(quickInProgress(), 'quick match', () => {
     quick = { sport: ctx.sport, target: ctx.target, noAd: ctx.noAd, serve, format: doubles ? 'doubles' : 'singles',
       playersA: doubles ? pa : [], playersB: doubles ? pb : [], nameA: a, nameB: b, game: newGame(), status: 'playing', startTime: Date.now(), endTime: null, photos: [] };
     prefs.lastSport = ctx.sport; rememberRules(ctx.sport, ctx.target, ctx.noAd);
@@ -386,7 +400,7 @@ function startQuick() {
 // One tap from the sport menu to a match that is ready to score: default names, default rules. Anything else
 // (target, doubles, serve tracking) is reachable from the options button on the scoring screen.
 function startQuickMatch(sport, fresh) {
-  confirmReplace(!fresh && quick && (quick.game.log.length || quick.photos.length), 'quick match', () => {
+  (fresh ? run => run() : fn => askReplaceQuick(sport, fn))(() => {
     ctx = { sport, target: targetFor(sport), noAd: noAdFor(sport), serve: newServeDraft() };
     quickDraft = newQuickDraft();
     quick = { sport, target: ctx.target, noAd: ctx.noAd, serve: null, format: 'singles', playersA: [], playersB: [],
@@ -944,7 +958,7 @@ function offerResume() {
 // Home is the entry underneath it, so Back from the match lands on the sport menu. An unknown path is just the home screen.
 function openDeepLink(sport) {
   if (seoTitle(sport)) document.title = seoTitle(sport);                         // right title even when served from the offline cache
-  try { history.replaceState({ screen: 'sports' }, '', '/'); } catch (e) {}      // the address bar goes back to "/" so a refresh doesn't restart anything
+  try { history.replaceState({ screen: 'sports' }, ''); } catch (e) {}           // the address keeps the sport path (/badminton); going home sets it back to /
   nav = 'sports';
   render();
   const resumable = quick && quick.status === 'playing' && quick.game.log.length && quick.sport === sport;
