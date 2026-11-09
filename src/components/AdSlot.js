@@ -1,4 +1,5 @@
 import { h } from '../dom.js';
+import { t } from '../i18n/index.js';
 import { ADSENSE_PUB_ID, ADS_ENABLED, ADSENSE_SLOTS } from '../config.js';
 
 // Advertising, in one place. An ad slot exists only for the screens listed in AD_SCREENS (app.js): the sport list, the match
@@ -21,8 +22,8 @@ export function AdSlot(kind) {
     class: 'adsbygoogle', style: 'display:inline-block;width:320px;height:' + AD_HEIGHT + 'px',
     'data-ad-client': ADSENSE_PUB_ID, 'data-ad-slot': ADSENSE_SLOTS[kind],
   });
-  const box = h('div', { class: 'ad-slot', role: 'complementary', 'aria-label': 'Advertisement' },
-    h('span', { class: 'ad-label' }, 'Advertisement'), ins);
+  const box = h('div', { class: 'ad-slot', role: 'complementary', 'aria-label': t('Advertisement') },
+    h('span', { class: 'ad-label' }, t('Advertisement')), ins);
   try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) { /* blocked or offline: the box stays empty */ }
   made[kind] = box;
   return box;

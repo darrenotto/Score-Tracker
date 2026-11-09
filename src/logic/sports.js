@@ -1,17 +1,21 @@
 // Scoring rules per sport. Adding a sport = one more entry here.
 //   winAt: points/games needed      by2: must lead by 2
 //   cap:   hard max (sudden death)  targetOptions / customizable: user may change winAt
-export const sports = {
-  badminton:   { name: 'Badminton',    winAt: 21, by2: true, cap: 30 },
-  volleyball:  { name: 'Volleyball',   winAt: 25, by2: true },
-  tableTennis: { name: 'Table Tennis', winAt: 11, by2: true },
-  squash:      { name: 'Squash',       winAt: 11, by2: true, targetOptions: [11, 15] }, // PAR 11 / English 15
+import { T, t } from '../i18n/index.js';
+
+const RAW = {
+  badminton:   { name: T('Badminton'),    winAt: 21, by2: true, cap: 30 },
+  volleyball:  { name: T('Volleyball'),   winAt: 25, by2: true },
+  tableTennis: { name: T('Table Tennis'), winAt: 11, by2: true },
+  squash:      { name: T('Squash'),       winAt: 11, by2: true, targetOptions: [11, 15] }, // PAR 11 / English 15
   // Tennis/Padel: full point-by-point scoring (see tennisLogic.js). A "game" here is one SET;
   // a tournament's best-of counts sets.
-  tennis:      { name: 'Tennis',       winAt: 6,  system: 'tennis', gamesOptions: [4, 5, 6, 7, 8] },
-  padel:       { name: 'Padel',        winAt: 6,  system: 'tennis', gamesOptions: [4, 5, 6, 7, 8] },
-  basketball:  { name: 'Basketball',   winAt: 21, by2: false, customizable: true },
+  tennis:      { name: T('Tennis'),       winAt: 6,  system: 'tennis', gamesOptions: [4, 5, 6, 7, 8] },
+  padel:       { name: T('Padel'),        winAt: 6,  system: 'tennis', gamesOptions: [4, 5, 6, 7, 8] },
+  basketball:  { name: T('Basketball'),   winAt: 21, by2: false, customizable: true },
 };
+// the sport name is translated when read; every other field passes through
+export const sports = new Proxy(RAW, { get: (o, k) => (o[k] && typeof o[k] === 'object' ? new Proxy(o[k], { get: (s, p) => (p === 'name' ? t(s[p]) : s[p]) }) : o[k]) });
 
 export const defaultTarget = key => sports[key].winAt;
 
@@ -31,4 +35,6 @@ export function getRules(key, target, noAd) {
 }
 
 // What one unit of a tournament series is called: a set in tennis/padel, a game elsewhere.
-export const unitName = key => (sports[key] && sports[key].system === 'tennis' ? 'Set' : 'Game');
+// The plural, as shown in headings: Sets (tennis, padel) or Games.
+export const unitPlural = key => (sports[key] && sports[key].system === 'tennis' ? t('Sets') : t('Games'));
+export const unitName = key => (sports[key] && sports[key].system === 'tennis' ? t('Set') : t('Game'));

@@ -4,6 +4,8 @@
 //   { s: sport, m: 0 quick | 1 tournament, a: [names], b: [names], g: [[a,b,tb?], ...], w: 0 | 1, t: minutes since 2020-01-01 (UTC) }
 import { sportInfo } from './sportRules.js';
 import { siteUrl } from '../config.js';
+import { T, translate } from '../i18n/index.js';
+import { headline, gamesText, sideLabel } from './matchLog.js';
 
 export const LINK_MAX = 1000;                                     // bytes
 const NAME_MAX = 24, EPOCH = Date.UTC(2020, 0, 1);
@@ -21,11 +23,12 @@ function unb64u(p) {
 
 const cut = (n, max) => { const t = String(n || '').replace(/\s+/g, ' ').trim(); return t.length > max ? t.slice(0, max - 1) + '…' : t; };
 
-export function encodeMatch(r) {
+export function encodeMatch(r, lang) {
   const shrink = max => JSON.stringify({
     s: r.sport, m: r.mode === 'tournament' ? 1 : 0, a: r.a.map(n => cut(n, max)), b: r.b.map(n => cut(n, max)),
     g: r.games.slice(0, 9).map(g => (g.tb != null ? [g.a, g.b, g.tb] : [g.a, g.b])), w: r.winner === 'B' ? 1 : 0,
     t: Math.max(0, Math.round((Date.parse(r.at) - EPOCH) / 60000)),
+    l: lang === 'id' ? 'id' : undefined,                  // the sharer's language: the card and the link preview follow it
   });
   let p = b64u(shrink(NAME_MAX));
   if (p.length > LINK_MAX) p = b64u(shrink(10));                  // absurdly long names: shorten them rather than fail
@@ -52,13 +55,22 @@ export function decodeMatch(payload) {
     return {
       v: 1, id: '', sport: o.s, mode: o.m === 1 ? 'tournament' : 'quick', rules: {}, format: o.a.length === 2 ? 'doubles' : 'singles',
       a: o.a.map(n => n.trim()), b: o.b.map(n => n.trim()), games, winner: o.w === 1 ? 'B' : 'A', early: false,
-      at: new Date(EPOCH + t * 60000).toISOString(), sec: 0,
+      at: new Date(EPOCH + t * 60000).toISOString(), sec: 0, lang: o.l === 'id' ? 'id' : 'en',
     };
   } catch (e) { return null; }
 }
 
 // ref: where the link is shared to ('share' by default, 'wa' for WhatsApp); false = no ref at all
-export const matchLinkUrl = (r, ref) => siteUrl() + '/m?d=' + encodeMatch(r) + (ref === false ? '' : '&ref=' + (ref || 'share'));
+export const matchLinkUrl = (r, ref, lang) => siteUrl() + '/m?d=' + encodeMatch(r, lang) + (ref === false ? '' : '&ref=' + (ref || 'share'));
+
+// What the shared result says, in the SHARER's language: { win, lose, score, sport, title } e.g. title = "Darren beat Budi 21–7 in Badminton".
+export function matchSummary(rec, lang) {
+  const L = lang || rec.lang || 'en', hd = headline(rec);
+  const win = sideLabel(rec.winner === 'A' ? rec.a : rec.b), lose = sideLabel(rec.winner === 'A' ? rec.b : rec.a);
+  const score = rec.games.length === 1 ? Math.max(hd.a, hd.b) + '–' + Math.min(hd.a, hd.b) : gamesText(rec);
+  const sport = translate(L, (sportInfo[rec.sport] || { name: rec.sport }).name);
+  return { win, lose, score, sport, title: translate(L, T('{win} beat {lose} {score} in {sport}'), { win, lose, score, sport }) };
+}
 
 // The payload of a /m address: ?d= first, else the old #payload form.
 export const payloadFromLocation = loc => { try { return new URLSearchParams(loc.search || '').get('d') || String(loc.hash || '').replace(/^#/, ''); } catch (e) { return ''; } };

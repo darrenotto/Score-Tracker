@@ -46,6 +46,43 @@ SPORTS = {
 
 e = lambda s: html.escape(str(s), quote=True)
 
+# ---- Bahasa Indonesia pages (/id, /id/badminton ...). Same app, Indonesian head + prerendered text; the app itself switches to Indonesian from the /id path.
+HOME_ID = {
+    "title": f"{BRAND} — Aplikasi Skor Gratis untuk Badminton, Padel, Tenis & Lainnya",
+    "description": "Berhenti berdebat soal skor. Pencatat skor gratis untuk badminton, padel, tenis, bola voli, tenis meja, squash, dan bola basket. Ketuk, ketuk, beres. Tanpa daftar.",
+}
+# English slug -> (Indonesian slug, display name, one line about how scoring works). The slugs must match ID_PATHS in src/logic/deepLinks.js.
+SPORTS_ID = {
+    "badminton": ("badminton", "Badminton", "Ketuk untuk mencetak skor sampai 21, menang selisih 2 (maks. 30)."),
+    "volleyball": ("voli", "Bola Voli", "Ketuk untuk mencetak skor sampai 25, menang selisih 2."),
+    "tennis": ("tenis", "Tenis", "Poin, gim, dan tiebreak, dengan deuce standar atau golden point."),
+    "table-tennis": ("tenis-meja", "Tenis Meja", "Ketuk untuk mencetak skor sampai 11, menang selisih 2."),
+    "padel": ("padel", "Padel", "Poin, gim, dan tiebreak, dengan golden point atau advantage."),
+    "basketball": ("basket", "Bola Basket", "Hitung poin sampai target yang kamu pilih."),
+    "squash": ("squash", "Squash", "Ketuk untuk mencetak skor sampai 11 atau 15, menang selisih 2."),
+}
+
+
+def sport_copy_id(name, line):
+    # the title uses the same wording as the dictionary entry '{sport} Score Keeper — Free, No Sign-up | DuelPoin' (a test compares them)
+    return {
+        "title": f"Aplikasi Skor {name} Gratis — Tanpa Daftar | {BRAND}",
+        "description": f"Aplikasi skor {name.lower()} gratis untuk ponselmu. {line} Batalkan kesalahan, bagikan hasilnya. Bisa offline, tanpa daftar.",
+    }
+
+
+def load_id_dict():
+    """The Indonesian dictionary (src/i18n/id-*.js): lines like  [`English`, `Indonesia`],"""
+    d = {}
+    for f in sorted((ROOT / "src" / "i18n").glob("id-*.js")):
+        for line in f.read_text(encoding="utf-8").splitlines():
+            m = re.match(r"^  \[`(.*)`, `(.*)`\],$", line)
+            if m:
+                d[m.group(1)] = m.group(2)
+    return d
+
+
+
 
 def sport_copy(name, line):
     return {
@@ -76,7 +113,7 @@ def adsense_tag(pid):
 
 
 # ---------------------------------------------------------------- the head block of the app pages
-def seo_block(site, path, copy, pid):
+def seo_block(site, path, copy, pid, alternates=None, locale="en_US"):
     url = site + path
     image = site + "/og-image.jpg"
     lines = [
@@ -84,6 +121,8 @@ def seo_block(site, path, copy, pid):
         f"<title>{e(copy['title'])}</title>",
         f'<meta name="description" content="{e(copy["description"])}">',
         f'<link rel="canonical" href="{e(url)}">',
+        *[f'<link rel="alternate" hreflang="{h}" href="{e(site + u)}">' for h, u in (alternates or [])],
+        f'<meta property="og:locale" content="{locale}">',
         '<meta property="og:type" content="website">',
         f'<meta property="og:site_name" content="{BRAND}">',
         f'<meta property="og:title" content="{e(copy["title"])}">',
@@ -322,6 +361,40 @@ def prerender_sport(slug, key, name, info):
 <!-- prerender:end -->"""
 
 
+def prerender_home_id():
+    items = "\n".join(
+        f'<li><a href="/id/{islug}">Papan skor {e(n)}</a> · <a href="/rules/{slug}">Aturan {e(n)}</a>: {e(line)}</li>'
+        for slug, (islug, n, line) in SPORTS_ID.items())
+    return f"""<!-- prerender:start (plain HTML for search engines and slow connections; the app replaces it when it starts) -->
+<div class="prerender">
+<h1>{BRAND}: pencatat skor gratis untuk permainan santai</h1>
+<p>Berhenti berdebat soal skor. {BRAND} adalah papan skor gratis tanpa daftar untuk badminton, padel, tenis, bola voli, tenis meja, squash, dan bola basket. Ketuk sisi yang memenangkan setiap poin, batalkan kesalahan, bagikan hasilnya. Bisa dipakai offline dan pertandinganmu tersimpan di perangkatmu sendiri.</p>
+<ul>
+{items}
+</ul>
+<p>Memuat papan skor…</p>
+</div>
+<!-- prerender:end -->"""
+
+
+def prerender_sport_id(slug, name, info, idd):
+    tr = lambda s: idd.get(s, s)
+    sections = "\n".join(
+        f"<h2>{e(tr(sec['title']))}</h2>\n<ul>\n" + "\n".join(f"<li>{e(tr(pt))}</li>" for pt in sec["points"]) + "\n</ul>"
+        for sec in info["sections"])
+    return f"""<!-- prerender:start (plain HTML for search engines and slow connections; the app replaces it when it starts) -->
+<div class="prerender">
+<h1>Aplikasi skor dan aturan {e(name.lower())}</h1>
+<p>Papan skor {e(name.lower())} gratis untuk permainan santai: ketuk untuk mencetak skor, batalkan kesalahan, bagikan hasilnya. Tanpa daftar, bisa offline.</p>
+{sections}
+<h2>Mencatat skor {e(name.lower())} di {BRAND}</h2>
+<p>{e(tr(info['app']))}</p>
+<p><a href="/rules/{slug}">Baca halaman aturan {e(name.lower())} selengkapnya</a></p>
+<p>Memuat papan skor…</p>
+</div>
+<!-- prerender:end -->"""
+
+
 # ---------------------------------------------------------------- rules pages (data read from src/logic/sportRules.js)
 def parse_js_value(src):
     """A tiny parser for the plain-data JavaScript object literals in sportRules.js (strings, arrays, objects, numbers)."""
@@ -361,6 +434,12 @@ def parse_js_value(src):
         nonlocal pos
         ws()
         c = src[pos]
+        if src.startswith("T(", pos):                # T('text') marks a translatable string (see src/i18n/index.js): the value is the text
+            pos += 2
+            s = value()
+            ws()
+            pos += 1                                 # the closing )
+            return s
         if c in "'\"":
             return string()
         if c == "[":
@@ -407,7 +486,7 @@ def parse_js_value(src):
 
 def load_sport_info():
     text = (ROOT / "src" / "logic" / "sportRules.js").read_text(encoding="utf-8")
-    start = text.index("export const sportInfo =") + len("export const sportInfo =")
+    start = text.index("const RAW =") + len("const RAW =")
     return parse_js_value(text[start:])
 
 
@@ -456,12 +535,25 @@ def main():
     if not PRERENDER.search(index):
         raise SystemExit("index.html has no <!-- prerender:start --> ... <!-- prerender:end --> block inside <main id=\"app\">")
     info = load_sport_info()
-    home = BLOCK.sub(lambda m: seo_block(site, "/", HOME, pid), index)
+    # hreflang: every English app page and its Indonesian twin point at each other (and at themselves); x-default is the English page
+    alt = lambda en_path, id_path: [("en", en_path), ("id", id_path), ("x-default", en_path)]
+    home = BLOCK.sub(lambda m: seo_block(site, "/", HOME, pid, alt("/", "/id")), index)
     write("index.html", PRERENDER.sub(lambda m: prerender_home(), home))
     index = index_path.read_text(encoding="utf-8")
     for slug, (key, name, line) in SPORTS.items():
-        sp = BLOCK.sub(lambda m: seo_block(site, "/" + slug, sport_copy(name, line), pid), index)
+        islug = SPORTS_ID[slug][0]
+        sp = BLOCK.sub(lambda m: seo_block(site, "/" + slug, sport_copy(name, line), pid, alt("/" + slug, "/id/" + islug)), index)
         write(f"{slug}.html", PRERENDER.sub(lambda m: prerender_sport(slug, key, name, info[key]), sp))
+
+    # Indonesian pages (the same app shell; the app switches to Indonesian from the /id path)
+    idd = load_id_dict()
+    id_shell = index.replace('<html lang="en">', '<html lang="id">', 1)
+    hid = BLOCK.sub(lambda m: seo_block(site, "/id", HOME_ID, pid, alt("/", "/id"), "id_ID"), id_shell)
+    write("id/index.html", PRERENDER.sub(lambda m: prerender_home_id(), hid))
+    for slug, (islug, name, line) in SPORTS_ID.items():
+        key = SPORTS[slug][0]
+        sp = BLOCK.sub(lambda m: seo_block(site, "/id/" + islug, sport_copy_id(name, line), pid, alt("/" + slug, "/id/" + islug), "id_ID"), id_shell)
+        write(f"id/{islug}.html", PRERENDER.sub(lambda m: prerender_sport_id(slug, name, info[key], idd), sp))
 
     # required pages
     endpoint = config_value("FEEDBACK_ENDPOINT")
@@ -491,7 +583,7 @@ def main():
     elif ads.exists():
         ads.unlink()                                  # no publisher ID yet: no ads.txt
     write("robots.txt", f"User-agent: *\nAllow: /\n\nSitemap: {site}/sitemap.xml\n")
-    urls = ["/"] + [f"/{s}" for s in SPORTS] + [f"/rules/{s}" for s in SPORTS] + ["/rules", "/about", "/privacy", "/terms", "/contact"]
+    urls = ["/", "/id"] + [f"/{s}" for s in SPORTS] + [f"/id/{v[0]}" for v in SPORTS_ID.values()] + [f"/rules/{s}" for s in SPORTS] + ["/rules", "/about", "/privacy", "/terms", "/contact"]
     write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
           + "".join(f"  <url><loc>{e(site + u)}</loc></url>\n" for u in urls) + "</urlset>\n")
 

@@ -1,4 +1,5 @@
 // Tiny DOM helpers shared by all components.
+import { t } from './i18n/index.js';
 export function h(tag, props, ...kids) {
   const el = document.createElement(tag);
   Object.keys(props || {}).forEach(k => {
@@ -55,8 +56,8 @@ export function confirmModal(o) {
     h('h2', {}, o.title),
     o.text ? h('p', {}, o.text) : null,
     h('div', { class: 'row' },
-      h('button', { onclick: () => { m.close(); if (o.onNo) o.onNo(); } }, o.no || 'Cancel'),
-      h('button', { class: o.danger === false ? 'primary' : 'danger', onclick: () => { m.close(); o.onYes(); } }, o.yes || 'Confirm')));
+      h('button', { onclick: () => { m.close(); if (o.onNo) o.onNo(); } }, o.no || t('Cancel')),
+      h('button', { class: o.danger === false ? 'primary' : 'danger', onclick: () => { m.close(); o.onYes(); } }, o.yes || t('Confirm'))));
   return m;
 }
 
@@ -64,7 +65,7 @@ export function confirmModal(o) {
 export function openOverlay(title, body, z) {
   const content = h('div', { class: 'overlay-body' }, body);
   const layer = h('div', { class: 'overlay', style: 'z-index:' + (z || 900) },
-    h('div', { class: 'overlay-bar' }, h('strong', {}, title), h('button', { onclick: () => layer.remove() }, '✕ Close')),
+    h('div', { class: 'overlay-bar' }, h('strong', {}, title), h('button', { onclick: () => layer.remove() }, t('✕ Close'))),
     content);
   document.body.append(layer);
   return { close: () => layer.remove(), body: content };

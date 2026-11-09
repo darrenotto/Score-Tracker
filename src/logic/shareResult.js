@@ -6,6 +6,7 @@ import { drawResultCard, cardToBlob } from './resultCard.js';
 import { headline, gamesText, sideLabel } from './matchLog.js';
 import { matchLinkUrl } from './matchLink.js';
 import { siteHost } from '../config.js';
+import { t, translate, getLang } from '../i18n/index.js';
 
 // Everything the card needs, from a record. `size`: 'feed' (4:5, default) | 'story' (9:16)
 export function cardData(r, size) {
@@ -13,8 +14,8 @@ export function cardData(r, size) {
   const loserTb = hd.tb != null ? hd.tb : null;
   return {
     sport: r.sport, icon: info.icon, sportName: info.name, a: r.a, b: r.b, winner: r.winner, scoreA: hd.a, scoreB: hd.b, tb: loserTb,
-    detail: r.games.length > 1 || (r.games[0] && r.games[0].tb != null) ? (r.mode === 'tournament' ? (r.sport === 'tennis' || r.sport === 'padel' ? 'Sets: ' : 'Games: ') : '') + gamesText(r) : (r.early ? 'Ended early' : ''),
-    date: Date.parse(r.at) || Date.now(), photo: r.photo || null, host: siteHost(), size: size === 'story' ? 'story' : 'feed',
+    detail: r.games.length > 1 || (r.games[0] && r.games[0].tb != null) ? (r.mode === 'tournament' ? (r.sport === 'tennis' || r.sport === 'padel' ? t('Sets: ') : t('Games: ')) : '') + gamesText(r) : (r.early ? t('Ended early') : ''),
+    date: Date.parse(r.at) || Date.now(), photo: r.photo || null, host: siteHost(), size: size === 'story' ? 'story' : 'feed', lang: r.lang || getLang(),
   };
 }
 
@@ -22,15 +23,14 @@ export function cardData(r, size) {
 export function shareText(r) {
   const hd = headline(r), w = r.winner, win = sideLabel(w === 'A' ? r.a : r.b), lose = sideLabel(w === 'A' ? r.b : r.a);
   const hi = Math.max(hd.a, hd.b), lo = Math.min(hd.a, hd.b);
-  return '🏆 ' + win + ' beat ' + lose + ' ' + hi + '–' + lo + ' in ' + (sportInfo[r.sport] ? sportInfo[r.sport].name : r.sport)
-    + '. Scored with DuelPoin: ' + matchLinkUrl(r);
+  return t('🏆 {win} beat {lose} {score} in {sport}. Scored with DuelPoin: {link}', { win, lose, score: hi + '–' + lo, sport: sportInfo[r.sport] ? sportInfo[r.sport].name : r.sport, link: matchLinkUrl(r, 'share', getLang()) });
 }
-export const linkOf = r => matchLinkUrl(r);
+export const linkOf = r => matchLinkUrl(r, 'share', getLang());
 
 // WhatsApp: 🏸 Darren beat Budi 21–17, 21–15 — scored with DuelPoin https://duelpoin.com/m?ref=wa#...
 export function whatsappText(r) {
   const win = sideLabel(r.winner === 'A' ? r.a : r.b), lose = sideLabel(r.winner === 'A' ? r.b : r.a), info = sportInfo[r.sport] || { icon: '🏅' };
-  return info.icon + ' ' + win + ' beat ' + lose + ' ' + gamesText(r) + ' — scored with DuelPoin ' + matchLinkUrl(r, 'wa');
+  return t('{icon} {win} beat {lose} {score} — scored with DuelPoin {link}', { icon: info.icon, win, lose, score: gamesText(r), link: matchLinkUrl(r, 'wa', getLang()) });
 }
 export const whatsappUrl = r => 'https://wa.me/?text=' + encodeURIComponent(whatsappText(r));
 
@@ -58,7 +58,7 @@ export async function shareRecord(r, size, blob) {
   if (!b) { try { b = await cardBlob(r, size); } catch (e) { return 'failed'; } }
   const file = new File([b], 'duelpoin-result.png', { type: 'image/png' });
   if (canShareFiles(file)) {
-    try { await navigator.share({ files: [file], text: shareText(r), title: 'DuelPoin result' }); return 'native'; }
+    try { await navigator.share({ files: [file], text: shareText(r), title: t('DuelPoin result') }); return 'native'; }
     catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }          // any other failure: fall back to the download
   }
   try { download(b, 'duelpoin-result.png'); return 'download'; } catch (e) { return 'failed'; }

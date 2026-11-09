@@ -4,10 +4,11 @@ import { TournamentRound } from './TournamentRound.js';
 import { SecondaryButton } from './Buttons.js';
 import * as T from '../logic/tournamentLogic.js';
 import { displayScore, scoreLine } from '../logic/scoreLogic.js';
+import { t as tr } from '../i18n/index.js';
 
 const stat = r => (r.winner ? 'completed' : r.log.length ? 'live' : 'upcoming');
 const roundNo = (t, n) => t.rounds.filter(r => r.round === n)[0] || null;
-const titleOf = (t, n) => (n === t.bestOf && t.bestOf > 1 ? 'FINAL' : T.unitOf(t).toUpperCase() + ' ' + n);
+const titleOf = (t, n) => (n === t.bestOf && t.bestOf > 1 ? tr('FINAL') : T.unitOf(t).toUpperCase() + ' ' + n);
 
 // scores for a started round: final numbers when done, the live (15/30/40-aware) display while playing
 function sides(t, r) {
@@ -26,11 +27,11 @@ export function gameCards(t, onView) {
     if (n === cur.round) continue;
     const r = roundNo(t, n);
     cards.push(r
-      ? MatchCard(Object.assign({ title: titleOf(t, n), status: 'completed', variant: 'compact', action: { label: 'View Result', onClick: () => onView(n) } }, sides(t, r)))
+      ? MatchCard(Object.assign({ title: titleOf(t, n), status: 'completed', variant: 'compact', action: { label: tr('View Result'), onClick: () => onView(n) } }, sides(t, r)))
       : MatchCard({
           title: titleOf(t, n), status: t.matchWinner ? 'skipped' : 'upcoming', variant: 'compact',
           a: { name: A, score: '–' }, b: { name: B, score: '–' },
-          note: t.matchWinner ? 'Not needed' : 'Starts after ' + titleOf(t, n - 1).toLowerCase().replace(/^./, c => c.toUpperCase()),
+          note: t.matchWinner ? tr('Not needed') : tr('Starts after {title}', { title: titleOf(t, n - 1).toLowerCase().replace(/^./, c => c.toUpperCase()) }),
         }));
   }
   return cards;
@@ -48,12 +49,12 @@ export function TournamentDashboard(t, o) {
   // 1. series score
   const side = (name, players, wins, cls) => h('div', { class: 'tn-side ' + cls },
     h('span', { class: 'tn-wins' }, wins), h('span', { class: 'tn-team', title: name }, name), players ? h('span', { class: 'tn-players' }, players) : null);
-  const series = h('section', { class: 'tn-series', 'aria-label': unit + 's won' },
+  const series = h('section', { class: 'tn-series', 'aria-label': tr('{units} won', { units: T.unitsOf(t) }) },
     side(A, pa, s.A, 'a'), h('div', { class: 'tn-vs', 'aria-hidden': 'true' }, '—'), side(B, pb, s.B, 'b'),
-    h('p', { class: 'tn-cap' }, (t.name || 'Tournament') + '  ·  ' + unit + 's won  ·  Best of ' + N));
+    h('p', { class: 'tn-cap' }, (t.name || tr('Tournament')) + '  ·  ' + tr('{units} won', { units: T.unitsOf(t) }) + '  ·  ' + tr('Best of {n}', { n: N })));
 
   // 2. progress strip (the mobile "bracket"); finished steps open their result
-  const strip = h('ol', { class: 'tn-strip', 'aria-label': 'Progress' }, Array.from({ length: N }, (_, i) => i + 1).map(n => {
+  const strip = h('ol', { class: 'tn-strip', 'aria-label': tr('Progress') }, Array.from({ length: N }, (_, i) => i + 1).map(n => {
     const r = roundNo(t, n), st = r ? stat(r) : (t.matchWinner ? 'skipped' : 'upcoming');
     return TournamentRound({
       label: titleOf(t, n), status: st, score: r ? scoreLine(r) : '',
@@ -65,10 +66,10 @@ export function TournamentDashboard(t, o) {
   // 3. the current game: one clear action
   const st = stat(cur);
   const action = cur.winner
-    ? { label: t.matchWinner ? 'See Champion' : 'Start Next ' + unit, onClick: o.onNext, primary: true }
-    : { label: st === 'live' ? 'Continue Scoring' : 'Start Match', onClick: o.onContinue, primary: true };
+    ? { label: t.matchWinner ? tr('See Champion') : tr('Start Next {unit}', { unit }), onClick: o.onNext, primary: true }
+    : { label: st === 'live' ? tr('Continue Scoring') : tr('Start Match'), onClick: o.onContinue, primary: true };
   const now = MatchCard(Object.assign({ title: titleOf(t, cur.round), status: st, variant: 'hero', action }, sides(t, cur),
-    { note: cur.winner ? (t.matchWinner ? 'The series is decided.' : T.teamName(t, cur.winner) + ' won this ' + unit.toLowerCase() + '.') : null }));
+    { note: cur.winner ? (t.matchWinner ? tr('The series is decided.') : tr('{name} won this {unit}.', { name: T.teamName(t, cur.winner), unit: unit.toLowerCase() })) : null }));
 
   return h('div', { class: 'tn' },
     series,
@@ -76,7 +77,7 @@ export function TournamentDashboard(t, o) {
     h('div', { class: 'tn-now' }, now),
     h('div', { class: 'tn-foot' },
       h('div', { class: 'tn-btns' },
-        N > 1 ? SecondaryButton('All ' + unit.toLowerCase() + 's', o.onAll, { icon: 'flag' }) : null,
-        SecondaryButton('Photos (' + T.photoCount(t) + ')', o.onPhotos, { icon: 'image' })),
-      h('button', { type: 'button', class: 'link', onclick: o.onDelete }, 'Delete tournament')));
+        N > 1 ? SecondaryButton(tr('All {units}', { units: T.unitsOf(t).toLowerCase() }), o.onAll, { icon: 'flag' }) : null,
+        SecondaryButton(tr('Photos ({n})', { n: T.photoCount(t) }), o.onPhotos, { icon: 'image' })),
+      h('button', { type: 'button', class: 'link', onclick: o.onDelete }, tr('Delete tournament'))));
 }

@@ -12,10 +12,11 @@ import { HistoryScreen, RivalsScreen, openMatchDetail } from './components/Histo
 import { NameChips } from './components/NameChips.js';
 import { loadMatches, saveMatch, deleteMatch, recordFromQuick, recordFromTournament, h2hLines, sideLabel, isPlaceholder, photoCount as matchPhotoCount, removeOldPhotos, needsPhotoCleanup } from './logic/matchLog.js';
 import { track, initAnalytics, setContextProvider } from './logic/analytics.js';
+import { t as tr, getLang, setLang, detectLang, LANGS } from './i18n/index.js';
 import { newGame, addPoint, undoPoint, scoreLine } from './logic/scoreLogic.js';
 import * as T from './logic/tournamentLogic.js';
 import * as store from './logic/storageLogic.js';
-import { migrateStorage } from './logic/keys.js';
+import { migrateStorage, KEYS } from './logic/keys.js';
 import { guestUser } from './logic/authLogic.js';
 import { beep, buzz, share } from './logic/feedback.js';
 import { Header } from './components/Header.js';
@@ -57,6 +58,10 @@ const RESULT_FRESH_MS = 30 * 60 * 1000;
 
 // ---------- state ----------
 migrateStorage();                                     // old ScoreTracker keys -> versioned duelpoin.*.v1 keys (copy only, nothing is deleted)
+// Language first: the default player names and every label below are created in it. /id/... pages are Indonesian; otherwise the saved EN / ID choice, then the phone's language.
+setLang(detectLang(location.pathname, (() => { try { return localStorage.getItem(KEYS.lang); } catch (e) { return null; } })(), navigator.language));
+if (/^\/id(\/|$)/.test(location.pathname)) { try { if (!localStorage.getItem(KEYS.lang)) localStorage.setItem(KEYS.lang, 'id'); } catch (e) { /* private mode */ } }      // arriving on an /id page keeps the app Indonesian next time
+if (getLang() === 'id' && /^\/(id)?$/.test(location.pathname)) document.title = tr('DuelPoin — Free Score Keeper for Badminton, Padel, Tennis & More');      // (also right when the page came from the offline cache)
 let prefs = Object.assign({ dark: null, sound: true, user: null, screen: null, lastSport: null, targets: {}, noAd: {}, bestOf: {} }, store.loadPrefs());
 let quick = migrateQuick(store.loadQuick());          // null | the quick match in progress / just finished
 let tournament = store.loadTournamentFromStorage();
@@ -85,7 +90,7 @@ function saveQuickSafe() {
   const ok = store.saveQuick(Object.assign({}, quick, { photos: [] }));
   if (!warnedStorage) {
     warnedStorage = true;
-    toast(ok ? 'Storage is full — the score is safe, but photos could not be saved' : 'Storage is full — this match could not be saved on this device');
+    toast(ok ? tr('Storage is full — the score is safe, but photos could not be saved') : tr('Storage is full — this match could not be saved on this device'));
   }
   return ok;
 }
@@ -212,13 +217,25 @@ function header(title, onBack, home) {
 function openProfile() {
   const u = prefs.user;
   const m = openModal(
-    h('h2', {}, u && u.isSignedIn ? 'Hi, ' + u.name : 'Playing as guest'),
-    h('p', {}, u && u.isSignedIn ? 'Your scores and photos stay on this device.' : 'Sign in with Google to personalise the app. Scores always stay on this device.'),
+    h('h2', {}, u && u.isSignedIn ? tr('Hi, {name}', { name: u.name }) : tr('Playing as guest')),
+    h('p', {}, u && u.isSignedIn ? tr('Your scores and photos stay on this device.') : tr('Sign in with Google to personalise the app. Scores always stay on this device.')),
+    h('div', { class: 'field' }, h('span', {}, tr('Language')),
+      h('div', { class: 'seg', role: 'radiogroup', 'aria-label': tr('Language') }, LANGS.map(l =>
+        h('button', { type: 'button', class: 'seg-btn' + (getLang() === l.code ? ' on' : ''), role: 'radio', 'aria-checked': String(getLang() === l.code),
+          onclick: () => { chooseLang(l.code); m.close(); } }, h('span', {}, l.code.toUpperCase() + ' · ' + l.label))))),
     h('div', { class: 'row' },
-      h('button', { onclick: () => m.close() }, 'Close'),
+      h('button', { onclick: () => m.close() }, tr('Close')),
       u && u.isSignedIn
-        ? h('button', { class: 'danger', onclick: () => { m.close(); signOut(); } }, 'Sign out')
-        : h('button', { class: 'primary', onclick: () => { m.close(); go('signin'); } }, 'Sign in')));
+        ? h('button', { class: 'danger', onclick: () => { m.close(); signOut(); } }, tr('Sign out'))
+        : h('button', { class: 'primary', onclick: () => { m.close(); go('signin'); } }, tr('Sign in'))));
+}
+
+// The EN / ID toggle: remember the choice, then draw everything again in that language.
+function chooseLang(code) {
+  setLang(code, c => { try { localStorage.setItem(KEYS.lang, c); } catch (e) { /* private mode */ } });
+  const title = sportFromPath(location.pathname) && seoTitle(sportFromPath(location.pathname), code); if (title) document.title = title;
+  else if (/^\/(id)?$/.test(location.pathname)) document.title = tr('DuelPoin — Free Score Keeper for Badminton, Padel, Tennis & More');
+  render();
 }
 
 function signOut() {
@@ -263,7 +280,7 @@ function isScoring() {
 
 // Ask before leaving a match; progress stays saved and shows up as "Pick up where you left off".
 function leaveTo(screen, text) {
-  confirmModal({ title: 'Leave this match?', text, yes: 'Leave', danger: false, onYes: () => go(screen) });
+  confirmModal({ title: tr('Leave this match?'), text, yes: tr('Leave'), danger: false, onYes: () => go(screen) });
 }
 
 // ---------- sign-in ----------
@@ -284,8 +301,8 @@ function sportsScreen() {
     SportSelectionMenu({
       resume: resumeItems(), lastSport: prefs.lastSport && sports[prefs.lastSport] ? prefs.lastSport : null,
       onPick: startQuickMatch, onHelp: openRules, onFeedback: () => openFeedbackModal('home_card', 0), onHistory: openHistory, historyCount: loadMatches().length,
-      onTournament: () => pickSport('Run a tournament', sport => { beginMode(sport, 'tournMode', () => {}); }),
-      onCourts: () => pickSport('Court session', sport => { beginMode(sport, 'courtSetup', () => { sessionDraft = newSessionDraft(); courtStep = 0; }); }),
+      onTournament: () => pickSport(tr('Run a tournament'), sport => { beginMode(sport, 'tournMode', () => {}); }),
+      onCourts: () => pickSport(tr('Court session'), sport => { beginMode(sport, 'courtSetup', () => { sessionDraft = newSessionDraft(); courtStep = 0; }); }),
     }),
   ];
 }
@@ -299,18 +316,18 @@ function resumeItems() {
   if (quick) {
     const g = quick.game, line = quick.nameA + ' ' + scoreLine(g) + ' ' + quick.nameB;
     items.push(quick.status === 'playing'
-      ? { icon: 'play', title: 'Resume Quick Match', sub: sportName(quick.sport) + ' · ' + line, onClick: () => { track('match_resumed'); go('quick'); }, onRemove: removeQuick, removeLabel: 'Delete this match', removeText: 'The unfinished match and its score will be deleted from this device.' }
-      : { icon: 'flag', title: 'Last Quick Match', sub: sportName(quick.sport) + ' · ' + line, onClick: () => go('quickSummary'), onRemove: removeQuick, removeLabel: 'Remove', removeText: 'The result will be removed from this device.' });
+      ? { icon: 'play', title: tr('Resume Quick Match'), sub: sportName(quick.sport) + ' · ' + line, onClick: () => { track('match_resumed'); go('quick'); }, onRemove: removeQuick, removeLabel: tr('Delete this match'), removeText: tr('The unfinished match and its score will be deleted from this device.') }
+      : { icon: 'flag', title: tr('Last Quick Match'), sub: sportName(quick.sport) + ' · ' + line, onClick: () => go('quickSummary'), onRemove: removeQuick, removeLabel: tr('Remove'), removeText: tr('The result will be removed from this device.') });
   }
   if (tournament) {
     items.push(tournament.finished
-      ? { icon: 'trophy', title: 'Tournament results', sub: tournament.name, onClick: () => go('tournSummary'), onRemove: removeTournament, removeLabel: 'Remove', removeText: 'The results will be removed from this device.' }
-      : { icon: 'play', title: 'Resume Tournament', sub: tournament.name + ' · ' + T.unitOf(tournament) + ' ' + T.currentRound(tournament).round + ' of ' + tournament.bestOf, onClick: () => go('tourn'), onRemove: removeTournament, removeLabel: 'Delete this tournament', removeText: 'The unfinished tournament and all its scores will be deleted from this device.' });
+      ? { icon: 'trophy', title: tr('Tournament results'), sub: tournament.name, onClick: () => go('tournSummary'), onRemove: removeTournament, removeLabel: tr('Remove'), removeText: tr('The results will be removed from this device.') }
+      : { icon: 'play', title: tr('Resume Tournament'), sub: tournament.name + ' · ' + tr('{unit} {n} of {total}', { unit: T.unitOf(tournament), n: T.currentRound(tournament).round, total: tournament.bestOf }), onClick: () => go('tourn'), onRemove: removeTournament, removeLabel: tr('Delete this tournament'), removeText: tr('The unfinished tournament and all its scores will be deleted from this device.') });
   }
   if (session) {
     items.push(session.status === 'completed'
-      ? { icon: 'trophy', title: 'Court session results', sub: session.name, onClick: () => go('courtSummary'), onRemove: removeSession, removeLabel: 'Remove', removeText: 'The results will be removed from this device.' }
-      : { icon: 'play', title: 'Resume Court Session', sub: session.name + ' · ' + sportName(session.sport), onClick: () => go('courts'), onRemove: removeSession, removeLabel: 'Delete this session', removeText: 'The unfinished session, its queue and all its scores will be deleted from this device.' });
+      ? { icon: 'trophy', title: tr('Court session results'), sub: session.name, onClick: () => go('courtSummary'), onRemove: removeSession, removeLabel: tr('Remove'), removeText: tr('The results will be removed from this device.') }
+      : { icon: 'play', title: tr('Resume Court Session'), sub: session.name + ' · ' + sportName(session.sport), onClick: () => go('courts'), onRemove: removeSession, removeLabel: tr('Delete this session'), removeText: tr('The unfinished session, its queue and all its scores will be deleted from this device.') });
   }
   return items;
 }
@@ -334,7 +351,7 @@ function openRules(sport) { track('rules_opened', { sport }); SportRulesPopup({ 
 function pickSport(title, onPick) {
   const order = (prefs.lastSport ? [prefs.lastSport] : []).concat(sportOrder.filter(k => k !== prefs.lastSport));
   const sheet = openSheet(title,
-    h('p', { class: 'muted' }, 'Which sport?'),
+    h('p', { class: 'muted' }, tr('Which sport?')),
     h('div', { class: 'sport-pick' }, order.map(k =>
       h('button', { type: 'button', class: 'sport-pick-btn', onclick: () => { sheet.close(); onPick(k); } },
         h('span', { class: 'sport-tile' }, sportIcon(k, 22)), h('span', {}, sportInfo[k].name)))));
@@ -354,13 +371,13 @@ const setupTitle = mode => sportInfo[ctx.sport].name.toUpperCase() + ' | ' + mod
 // Starting something new replaces an unfinished one (or one with photos) — confirm first.
 function confirmReplace(exists, what, run) {
   if (!exists) return run();
-  confirmModal({ title: 'Replace your ' + what + '?', text: 'Your current ' + what + ' (and its photos) will be deleted.', yes: 'Replace', onYes: run });
+  confirmModal({ title: tr('Replace your {what}?', { what }), text: tr('Your current {what} (and its photos) will be deleted.', { what }), yes: tr('Replace'), onYes: run });
 }
 
 // ---------- Quick Match ----------
 function quickSetupScreen() {
   return [
-    header(setupTitle('Quick Match'), backFromSetup),
+    header(setupTitle(tr('Quick Match')), backFromSetup),
     QuickMatchSetup({
       draft: quickDraft, sport: ctx.sport, target: ctx.target, noAd: ctx.noAd, serve: ctx.serve,
       onTarget: n => { ctx.target = n; }, onNoAd: v => { ctx.noAd = v; }, onRerender: render, onBack: backFromSetup, onStart: startQuick,
@@ -378,9 +395,9 @@ function askReplaceQuick(newSport, run) {
   if (!quickInProgress()) return run();
   const q = quick;
   confirmModal({
-    title: 'You have a match in progress',
-    text: sportName(q.sport) + (isMultiGame(q) ? ' · game ' + ((q.history || []).length + (q.status === 'finished' ? 0 : 1)) + ' · ' : ' ') + scoreLine(q.game, ' – ') + (q.photos.length ? '. Photos from the unfinished match will be removed if you start a new one.' : '.'),
-    yes: 'Start new ' + sportName(newSport), no: 'Continue it', danger: false, onYes: run,
+    title: tr('You have a match in progress'),
+    text: sportName(q.sport) + (isMultiGame(q) ? ' · ' + tr('game {n}', { n: (q.history || []).length + (q.status === 'finished' ? 0 : 1) }) + ' · ' : ' ') + scoreLine(q.game, ' – ') + (q.photos.length ? '. ' + tr('Photos from the unfinished match will be removed if you start a new one.') : '.'),
+    yes: tr('Start new {sport}', { sport: sportName(newSport) }), no: tr('Continue it'), danger: false, onYes: run,
     onNo: () => { track('match_resumed'); go(q.status === 'finished' ? 'quickSummary' : 'quick'); },
   });
 }
@@ -398,11 +415,11 @@ function cycleBestOf() {
 
 function startQuick() {
   const a = quickDraft.nameA.trim(), b = quickDraft.nameB.trim();
-  if (!a || !b) { toast('Enter a name for both teams'); return; }
+  if (!a || !b) { toast(tr('Enter a name for both teams')); return; }
   const serve = serveConfig(), doubles = !!serve && quickDraft.format === 'doubles';
   const pa = quickDraft.playersA.slice(0, 2).map(s => s.trim()), pb = quickDraft.playersB.slice(0, 2).map(s => s.trim());
-  if (doubles && (pa.some(s => !s) || pb.some(s => !s))) { toast('Enter all four player names'); return; }
-  confirmReplace(quickInProgress(), 'quick match', () => {
+  if (doubles && (pa.some(s => !s) || pb.some(s => !s))) { toast(tr('Enter all four player names')); return; }
+  confirmReplace(quickInProgress(), tr('quick match'), () => {
     quick = { sport: ctx.sport, target: ctx.target, noAd: ctx.noAd, serve, format: doubles ? 'doubles' : 'singles',
       playersA: doubles ? pa : [], playersB: doubles ? pb : [], nameA: a, nameB: b, game: newGame(), status: 'playing', startTime: Date.now(), endTime: null, photos: [], bestOf: bestOfFor(ctx.sport), history: [] };
     prefs.lastSport = ctx.sport; rememberRules(ctx.sport, ctx.target, ctx.noAd);
@@ -418,7 +435,7 @@ function startQuickMatch(sport, fresh) {
     ctx = { sport, target: targetFor(sport), noAd: noAdFor(sport), serve: newServeDraft() };
     quickDraft = newQuickDraft();
     quick = { sport, target: ctx.target, noAd: ctx.noAd, serve: null, format: 'singles', playersA: [], playersB: [],
-      nameA: 'Left', nameB: 'Right', game: newGame(), status: 'playing', startTime: Date.now(), endTime: null, photos: [], history: [], bestOf: bestOfFor(sport) };
+      nameA: tr('Left'), nameB: tr('Right'), game: newGame(), status: 'playing', startTime: Date.now(), endTime: null, photos: [], history: [], bestOf: bestOfFor(sport) };
     swapNext = false;
     prefs.lastSport = sport; savePrefs();
     saveQuickSafe();
@@ -438,7 +455,7 @@ function openQuickOptions() {
   const sheet = openSheet(sportName(q.sport) + ' options',
     started ? h('p', { class: 'muted' }, 'The rules are locked once a match has started. Finish or reset the match to change them.') : picker,
     h('div', { class: 'sheet-actions' },
-      SecondaryButton('Doubles, player names & serve tracking', () => {
+      SecondaryButton(tr('Doubles, player names & serve tracking'), () => {
         sheet.close();
         ctx = { sport: q.sport, target: q.target, noAd: q.noAd, serve: newServeDraft() };
         quickDraft = Object.assign(newQuickDraft(), { nameA: q.nameA, nameB: q.nameB });
@@ -449,17 +466,17 @@ function openQuickOptions() {
 
 // Tap a team name on the scoring screen to rename it without leaving the match.
 function renameTeam(side) {
-  const key = side === 'A' ? 'nameA' : 'nameB', input = h('input', { type: 'text', value: quick[key], maxLength: 30, 'aria-label': 'Team name' });
+  const key = side === 'A' ? 'nameA' : 'nameB', input = h('input', { type: 'text', value: quick[key], maxLength: 30, 'aria-label': tr('Team name') });
   const save = () => {
     const v = input.value.trim();
-    if (!v) { toast('Enter a name'); return; }
+    if (!v) { toast(tr('Enter a name')); return; }
     quick[key] = v; saveQuickSafe(); m.close(); render();
   };
   const chips = NameChips(input, quick.sport);
-  const m = openModal(h('h2', {}, 'Team name'), input, chips,
+  const m = openModal(h('h2', {}, tr('Team name')), input, chips,
     h('div', { class: 'row' },
-      h('button', { type: 'button', onclick: () => m.close() }, 'Cancel'),
-      h('button', { type: 'button', class: 'primary', onclick: save }, 'Save')));
+      h('button', { type: 'button', onclick: () => m.close() }, tr('Cancel')),
+      h('button', { type: 'button', class: 'primary', onclick: save }, tr('Save'))));
   input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
   setTimeout(() => { input.focus(); input.select(); }, 50);
 }
@@ -472,12 +489,12 @@ let swapNext = false;                                 // "Swap sides" on the res
 // "End" on the scoreboard: finish now, with whoever is ahead as the winner (a level score has no winner to crown).
 function endQuickMatch() {
   const next = endManually(quick, Date.now());
-  if (!quick.game.log.length) { toast('Score a point first'); return; }
-  if (!next) { toast('The score is level — play on until someone is ahead'); return; }
+  if (!quick.game.log.length) { toast(tr('Score a point first')); return; }
+  if (!next) { toast(tr('The score is level — play on until someone is ahead')); return; }
   const w = next.manualWinner;
   confirmModal({
-    title: 'End the match here?', yes: 'End match', no: 'Keep playing', danger: false,
-    text: quickName(quick, w) + ' wins ' + scoreLine(quick.game, ' – ') + '. You can still go back to the match from the result.',
+    title: tr('End the match here?'), yes: tr('End match'), no: tr('Keep playing'), danger: false,
+    text: tr('{name} wins {score}. You can still go back to the match from the result.', { name: quickName(quick, w), score: scoreLine(quick.game, ' – ') }),
     onYes: () => { quick = next; if (matchOver(quick)) { trackFinished(true); countFinished(); recordQuick(); } saveQuickSafe(); go('quickSummary'); },
   });
 }
@@ -517,7 +534,7 @@ function quickUndo() {
 
 function quickReset() {
   const reset = () => { quick.game = newGame(); quick.startTime = Date.now(); saveQuickSafe(); render(); };
-  if (quick.game.log.length) confirmModal({ title: 'Reset the score?', text: 'Both scores will go back to 0–0.', yes: 'Reset', onYes: reset });
+  if (quick.game.log.length) confirmModal({ title: tr('Reset the score?'), text: tr('Both scores will go back to 0–0.'), yes: tr('Reset'), onYes: reset });
   else reset();
 }
 
@@ -525,7 +542,7 @@ function takeQuickPhoto() {
   openPhotoCapture(dataUrl => {
     const before = quick.photos;
     quick.photos = before.concat(dataUrl);
-    if (!saveQuick()) { quick.photos = before; toast('Storage full — delete some photos first'); }
+    if (!saveQuick()) { quick.photos = before; toast(tr('Storage full — delete some photos first')); }
     render();
   });
 }
@@ -537,14 +554,14 @@ function quickSummaryScreen() {
       q: quick, swap: swapNext, onSwap: v => { swapNext = v; },
       onRate: shouldShowRating() ? n => openFeedbackModal('result_screen', n) : null,
       h2h: h2hLines(loadMatches(), currentRecord() || { sport: quick.sport, a: [], b: [] }, sportName(quick.sport)),
-      onShare: () => { const r = currentRecord(); if (r) openShareSheet(r, { onNames: applyNames }); else toast('This match could not be turned into a card'); },
-      onRematch: () => confirmReplace(quick.photos.length, 'photos from this match', () => {
+      onShare: () => { const r = currentRecord(); if (r) openShareSheet(r, { onNames: applyNames }); else toast(tr('This match could not be turned into a card')); },
+      onRematch: () => confirmReplace(quick.photos.length, tr('photos from this match'), () => {
         track('rematch_tapped', { sport: quick.sport });
         quick = rematch(quick, { swap: swapNext, newMatch: isMultiGame(quick) }, Date.now());      // best-of: a Rematch is a new match
         swapNext = false;                                       // the toggle is for one rematch only
         saveQuickSafe(); go('quick'); track('match_started');
       }),
-      onNewMatch: () => confirmReplace(quick.photos.length, 'photos from this match', () => startQuickMatch(quick.sport, true)),
+      onNewMatch: () => confirmReplace(quick.photos.length, tr('photos from this match'), () => startQuickMatch(quick.sport, true)),
       onNextGame: () => { quick = rematch(quick, { swap: swapNext }, Date.now()); swapNext = false; saveQuickSafe(); go('quick'); },
       onFinishHere: () => { quick = finishHere(quick); trackFinished(false); countFinished(); recordQuick(); saveQuickSafe(); render(); },
       onKeepPlaying: () => { if (quick.recordId) deleteMatch(quick.recordId); quick = keepPlaying(quick); quick.recordId = null; saveQuickSafe(); render(); },
@@ -567,8 +584,8 @@ function recordQuick() {
   if (!rec) return null;
   quick.recordId = rec.id;
   const res = saveMatch(rec);
-  if (!res.ok) toast('This device is out of space: the result could not be added to your history');
-  else if (res.photoDropped) toast('Saved to history without the photo (device storage is full)');
+  if (!res.ok) toast(tr('This device is out of space: the result could not be added to your history'));
+  else if (res.photoDropped) toast(tr('Saved to history without the photo (device storage is full)'));
   return rec;
 }
 // The record for the match on screen (built again when it could not be saved, so sharing still works)
@@ -587,7 +604,7 @@ function recordTournament() {
 // 'Who played?' in the share sheet: the names go into the log entry (History, Rivals, head-to-head) and into the match on screen.
 function applyNames(rec) {
   const res = saveMatch(rec);
-  if (!res.ok) toast('Could not save the names on this device');
+  if (!res.ok) toast(tr('Could not save the names on this device'));
   if (quick && quick.recordId === rec.id) {
     if (rec.format === 'doubles') { quick.playersA = rec.a.slice(); quick.playersB = rec.b.slice(); } else { quick.nameA = rec.a[0]; quick.nameB = rec.b[0]; }
     saveQuickSafe();
@@ -602,7 +619,7 @@ function historyScreen() {
     header('History', () => go('sports')),
     HistoryScreen({
       matches: loadMatches(), filter: histFilter, onFilter: k => { histFilter = k; rerender(); }, onRivals: () => go('rivals'),
-      cleanup: needsPhotoCleanup() ? { photos: matchPhotoCount(loadMatches()), onClean: () => { const k = removeOldPhotos(5); toast(k ? k + ' old photo' + (k > 1 ? 's' : '') + ' removed. Scores are kept.' : 'Nothing to remove'); rerender(); } } : null,
+      cleanup: needsPhotoCleanup() ? { photos: matchPhotoCount(loadMatches()), onClean: () => { const k = removeOldPhotos(5); toast(k ? (k === 1 ? tr('1 old photo removed. Scores are kept.') : tr('{n} old photos removed. Scores are kept.', { n: k })) : tr('Nothing to remove')); rerender(); } } : null,
       onOpen: rec => openMatchDetail({ rec, all: loadMatches(), onShare: r => openShareSheet(r, { onNames: applyNames }), onRematch: rematchFromRecord, onDeleted: rerender }),
     }),
   ];
@@ -614,7 +631,7 @@ function rivalsScreen() {
 // Rematch from History / Rivals: same sport and sides, straight to scoring (one tap).
 function rematchFromRecord(r) {
   track('rematch_tapped', { sport: r.sport });
-  confirmReplace(quick && quick.game.log.length && quick.status === 'playing', 'quick match', () => {
+  confirmReplace(quick && quick.game.log.length && quick.status === 'playing', tr('quick match'), () => {
     const dbl = r.a.length === 2 && r.b.length === 2;
     ctx = { sport: r.sport, target: targetFor(r.sport), noAd: noAdFor(r.sport), serve: newServeDraft() };
     quick = { sport: r.sport, target: ctx.target, noAd: ctx.noAd, serve: null, format: dbl ? 'doubles' : 'singles',
@@ -632,7 +649,7 @@ function rematchFromRecord(r) {
 // Tournament: choose the kind first. Each card explains itself; only available modes can continue.
 function tournModeScreen() {
   return [
-    header(setupTitle('Tournament'), backHome),
+    header(setupTitle(tr('Tournament')), backHome),
     TournamentChooser({
       onPick: mode => openModeDetail(mode, m => {
         if (m.id === 'series') { tournDraft = newDraft(); tournStep = 0; go('tournSetup'); }
@@ -643,7 +660,7 @@ function tournModeScreen() {
 
 function tournSetupScreen() {
   return [
-    header(setupTitle('Match series'), tournStep ? () => { tournStep--; render(); } : () => go('tournMode')),
+    header(setupTitle(tr('Match series')), tournStep ? () => { tournStep--; render(); } : () => go('tournMode')),
     TournamentSetup({
       draft: tournDraft, sport: ctx.sport, target: ctx.target, noAd: ctx.noAd, serve: ctx.serve, step: tournStep,
       onStep: n => { tournStep = n; render(); },
@@ -654,8 +671,8 @@ function tournSetupScreen() {
 
 function startTournament() {
   const d = tournDraft, n = d.format === 'doubles' ? 2 : 1;
-  if (!draftComplete(d)) { toast('Fill in every name'); return; }
-  confirmReplace(tournament && (!tournament.finished || T.photoCount(tournament)), 'tournament', () => {
+  if (!draftComplete(d)) { toast(tr('Fill in every name')); return; }
+  confirmReplace(tournament && (!tournament.finished || T.photoCount(tournament)), tr('tournament'), () => {
     rememberRules(ctx.sport, ctx.target, ctx.noAd);
     tournament = T.createTournament({
       name: d.name.trim(), sport: ctx.sport, target: ctx.target, noAd: ctx.noAd, serve: serveConfig(), format: d.format, bestOf: d.bestOf,
@@ -670,7 +687,7 @@ function startTournament() {
 
 function deleteTournament() {
   confirmModal({
-    title: 'Delete this tournament?', text: 'Scores and all photos will be deleted.', yes: 'Delete',
+    title: tr('Delete this tournament?'), text: tr('Scores and all photos will be deleted.'), yes: tr('Delete'),
     onYes: () => { tournament = null; store.clearTournamentStorage(); go('sports'); },
   });
 }
@@ -678,7 +695,7 @@ function deleteTournament() {
 // "New Tournament" on the Champion screen: delete the finished one and start a fresh setup for the same sport.
 function newTournament() {
   confirmModal({
-    title: 'Start a new tournament?', text: 'The finished tournament and its photos will be deleted.', yes: 'Start new', danger: false,
+    title: tr('Start a new tournament?'), text: tr('The finished tournament and its photos will be deleted.'), yes: tr('Start new'), danger: false,
     onYes: () => {
       const old = tournament;
       ctx = { sport: old.sport, target: old.target, noAd: old.noAd, serve: newServeDraft() };
@@ -689,7 +706,7 @@ function newTournament() {
   });
 }
 
-const tournTitle = () => sportInfo[tournament.sport].name.toUpperCase() + ' | Tournament';
+const tournTitle = () => sportInfo[tournament.sport].name.toUpperCase() + ' | ' + tr('Tournament');
 
 function tournScreen() {
   const t = tournament;
@@ -710,23 +727,23 @@ function tournPlayScreen() {
 
   if (r.winner) {
     return [hdr, WinnerView({
-      label: unit.toUpperCase() + ' COMPLETE', side: r.winner,
+      label: tr('{unit} COMPLETE', { unit: unit.toUpperCase() }), side: r.winner,
       name: T.teamName(t, r.winner), players: T.playersText(t, r.winner),
-      score: scoreLine(r, ' – '), series: 'Series  ' + s.A + ' — ' + s.B,
-      meta: A + ' vs ' + B + '  ·  Best of ' + t.bestOf,
+      score: scoreLine(r, ' – '), series: tr('Series  {a} — {b}', { a: s.A, b: s.B }),
+      meta: tr('{a} vs {b}', { a: A, b: B }) + '  ·  ' + tr('Best of {n}', { n: t.bestOf }),
       photos: r.photos,
-      primary: t.matchWinner ? { label: 'See Champion', icon: 'trophy', onClick: advance } : { label: 'Start Next ' + unit, icon: 'arrow', onClick: advance },
-      secondary: [{ label: 'Overview', icon: 'back', onClick: () => go('tourn') }, { label: 'Photo', icon: 'camera', onClick: takeTournamentPhoto }],
-      link: { label: 'Wrong tap? Undo last point', onClick: tournamentUndo },
+      primary: t.matchWinner ? { label: tr('See Champion'), icon: 'trophy', onClick: advance } : { label: tr('Start Next {unit}', { unit }), icon: 'arrow', onClick: advance },
+      secondary: [{ label: tr('Overview'), icon: 'back', onClick: () => go('tourn') }, { label: tr('Photo'), icon: 'camera', onClick: takeTournamentPhoto }],
+      link: { label: tr('Wrong tap? Undo last point'), onClick: tournamentUndo },
     })];
   }
   return [hdr, ScoreStage({
     rules: T.rulesOf(t), game: r, nameA: A, nameB: B, subA: T.playersText(t, 'A'), subB: T.playersText(t, 'B'),
-    serve: T.serveFor(t), unit: unit + ' ' + r.round + ' of ' + t.bestOf + '  ·  ' + s.A + '–' + s.B, onTap: tournamentTap,
+    serve: T.serveFor(t), unit: tr('{unit} {n} of {total}', { unit, n: r.round, total: t.bestOf }) + '  ·  ' + s.A + '–' + s.B, onTap: tournamentTap,
     controls: [
-      { label: 'Undo', icon: 'undo', onClick: tournamentUndo, disabled: !r.log.length, aria: 'Undo last point' },
-      { label: 'Photo', icon: 'camera', onClick: takeTournamentPhoto, aria: 'Take photo' },
-      { label: 'Photos (' + T.photoCount(t) + ')', icon: 'image', onClick: () => openGalleryOverlay(() => T.photoGroups(tournament), deleteTournamentPhoto), aria: 'View photos' },
+      { label: tr('Undo'), icon: 'undo', onClick: tournamentUndo, disabled: !r.log.length, aria: tr('Undo last point') },
+      { label: tr('Photo'), icon: 'camera', onClick: takeTournamentPhoto, aria: tr('Take photo') },
+      { label: tr('Photos ({n})', { n: T.photoCount(t) }), icon: 'image', onClick: () => openGalleryOverlay(() => T.photoGroups(tournament), deleteTournamentPhoto), aria: tr('View photos') },
     ],
   })];
 }
@@ -761,22 +778,22 @@ function advance() {
 // "All games": every other game of the series as one-line cards, one level deeper than the dashboard.
 function openAllGames() {
   const t = tournament;
-  openSheet('All ' + T.unitOf(t).toLowerCase() + 's', gameCards(t, openGameResult));
+  openSheet(tr('All {units}', { units: T.unitsOf(t).toLowerCase() }), gameCards(t, openGameResult));
 }
 
 // "View Result" on the dashboard: one level deeper, in a bottom sheet.
 function openGameResult(n) {
   const t = tournament, r = t.rounds.filter(x => x.round === n)[0];
   if (!r) return;
-  const sheet = openSheet(T.unitOf(t) + ' ' + n + ' result',
+  const sheet = openSheet(tr('{unit} {n} result', { unit: T.unitOf(t), n }),
     MatchCard({
       title: T.unitOf(t).toUpperCase() + ' ' + n, status: 'completed', variant: 'compact',
       a: { name: T.teamName(t, 'A'), sub: T.playersText(t, 'A'), score: String(r.scoreA), win: r.winner === 'A' },
       b: { name: T.teamName(t, 'B'), sub: T.playersText(t, 'B'), score: String(r.scoreB), win: r.winner === 'B' },
-      note: T.teamName(t, r.winner) + ' won ' + scoreLine(r, ' – ') + '.',
+      note: tr('{name} won {score}.', { name: T.teamName(t, r.winner), score: scoreLine(r, ' – ') }),
     }),
     r.photos.length ? h('div', { class: 'qm-thumbs' }, r.photos.map((src, i) =>
-      h('button', { type: 'button', class: 'qm-thumb', 'aria-label': 'View photo ' + (i + 1), onclick: () => openLightbox(src, () => { sheet.close(); deleteTournamentPhoto(n, i); }) }, h('img', { src, alt: '' })))) : null);
+      h('button', { type: 'button', class: 'qm-thumb', 'aria-label': tr('View photo {n}', { n: i + 1 }), onclick: () => openLightbox(src, () => { sheet.close(); deleteTournamentPhoto(n, i); }) }, h('img', { src, alt: '' })))) : null);
 }
 
 function tournSummaryScreen() {
@@ -795,7 +812,7 @@ function takeTournamentPhoto() {
     tournament = T.addPhoto(tournament, T.currentRound(tournament).round, dataUrl);
     if (!persistTournament()) {               // localStorage full — roll back so memory matches disk
       tournament = before;
-      toast('Storage full — delete some photos first');
+      toast(tr('Storage full — delete some photos first'));
     }
     render();
   });
@@ -815,14 +832,14 @@ function dispatch(action) {
   session = sessionReducer(session, action);
   if (!store.saveSession(session)) {
     session = before;
-    toast('Storage full — delete some photos first');
+    toast(tr('Storage full — delete some photos first'));
   }
   render();
 }
 
 function courtSetupScreen() {
   return [
-    header(setupTitle('Courts'), courtStep ? () => { courtStep--; render(); } : backHome),
+    header(setupTitle(tr('Courts')), courtStep ? () => { courtStep--; render(); } : backHome),
     SessionSetup({
       draft: sessionDraft, sport: ctx.sport, target: ctx.target, noAd: ctx.noAd, serve: ctx.serve, step: courtStep,
       onStep: n => { courtStep = n; render(); },
@@ -835,10 +852,10 @@ function startSession() {
   const d = sessionDraft;
   const courtNames = [];
   for (let i = 0; i < d.courts; i++) courtNames.push('');
-  confirmReplace(session && (session.status !== 'completed' || sessionPhotoCount(session)), 'court session', () => {
+  confirmReplace(session && (session.status !== 'completed' || sessionPhotoCount(session)), tr('court session'), () => {
     rememberRules(ctx.sport, ctx.target, ctx.noAd);
     session = createSession({
-      name: d.name.trim() || 'Court session', sport: ctx.sport, target: ctx.target, noAd: ctx.noAd, serve: serveConfig(), format: d.format,
+      name: d.name.trim() || tr('Court session'), sport: ctx.sport, target: ctx.target, noAd: ctx.noAd, serve: serveConfig(), format: d.format,
       courtNames, playerNames: d.players.split('\n'),
     });
     store.saveSession(session);
@@ -849,12 +866,12 @@ function startSession() {
 
 function deleteSession() {
   confirmModal({
-    title: 'Delete this session?', text: 'All scores and photos will be deleted.', yes: 'Delete',
+    title: tr('Delete this session?'), text: tr('All scores and photos will be deleted.'), yes: tr('Delete'),
     onYes: () => { session = null; store.clearSessionStorage(); go('sports'); },
   });
 }
 
-const courtsTitle = () => sportInfo[session.sport].name.toUpperCase() + ' | Courts';
+const courtsTitle = () => sportInfo[session.sport].name.toUpperCase() + ' | ' + tr('Courts');
 
 function courtsScreen() {
   const t = session;
@@ -866,14 +883,14 @@ function courtsScreen() {
       onToggle: id => dispatch({ type: 'TOGGLE_COURT', courtId: id }),
       onAdd: name => {
         refocusAdd = true;
-        if (hasPlayer(t, name)) { toast(name.trim() + ' is already in the session'); render(); return; }
+        if (hasPlayer(t, name)) { toast(tr('{name} is already in the session', { name: name.trim() })); render(); return; }
         dispatch({ type: 'ADD_PLAYER', name });
       },
       onRemove: id => dispatch({ type: 'REMOVE_PLAYER', id }),
       onAddCourt: () => dispatch({ type: 'ADD_COURT' }),
       onPhotos: () => openGalleryOverlay(() => photoGroups(session), (seq, idx) => dispatch({ type: 'DELETE_PHOTO', matchId: 'match_' + seq, index: idx })),
       onEnd: () => confirmModal({
-        title: 'End session?', text: 'Standings are kept. Any match still in progress is discarded.', yes: 'End session',
+        title: tr('End session?'), text: tr('Standings are kept. Any match still in progress is discarded.'), yes: tr('End session'),
         onYes: () => { dispatch({ type: 'END_SESSION' }); go('courtSummary'); } }),
     }),
   ];
@@ -889,25 +906,25 @@ function courtPlayScreen() {
 
   if (m.winner) {
     return [hdr, WinnerView({
-      label: 'Match complete', side: m.winner, name: m.winner === 'A' ? A : B,
-      score: scoreLine(m, ' – '), meta: court.name + '  ·  Round ' + m.round, photos: m.photos,
-      primary: { label: 'Finish & Next Match', icon: 'arrow', onClick: () => finishCourtMatch(court.id) },
-      secondary: [{ label: 'Photo', icon: 'camera', onClick: () => takeCourtPhoto(court.id) }, { label: 'Courts', icon: 'back', onClick: () => go('courts') }],
-      link: { label: 'Wrong tap? Undo last point', onClick: () => { buzz(30); dispatch({ type: 'UNDO', courtId: court.id }); } },
+      label: tr('Match complete'), side: m.winner, name: m.winner === 'A' ? A : B,
+      score: scoreLine(m, ' – '), meta: court.name + '  ·  ' + tr('Round {n}', { n: m.round }), photos: m.photos,
+      primary: { label: tr('Finish & Next Match'), icon: 'arrow', onClick: () => finishCourtMatch(court.id) },
+      secondary: [{ label: tr('Photo'), icon: 'camera', onClick: () => takeCourtPhoto(court.id) }, { label: tr('Courts'), icon: 'back', onClick: () => go('courts') }],
+      link: { label: tr('Wrong tap? Undo last point'), onClick: () => { buzz(30); dispatch({ type: 'UNDO', courtId: court.id }); } },
     })];
   }
   const controls = [
-    { label: 'Undo', icon: 'undo', onClick: () => { buzz(30); dispatch({ type: 'UNDO', courtId: court.id }); }, disabled: !m.log.length, aria: 'Undo last point' },
-    { label: 'Photo' + (m.photos.length ? ' (' + m.photos.length + ')' : ''), icon: 'camera', onClick: () => takeCourtPhoto(court.id), aria: 'Take photo' },
+    { label: tr('Undo'), icon: 'undo', onClick: () => { buzz(30); dispatch({ type: 'UNDO', courtId: court.id }); }, disabled: !m.log.length, aria: tr('Undo last point') },
+    { label: tr('Photo') + (m.photos.length ? ' (' + m.photos.length + ')' : ''), icon: 'camera', onClick: () => takeCourtPhoto(court.id), aria: tr('Take photo') },
   ];
-  if (t.serve && !m.log.length) controls.push({ label: 'Serve', icon: 'reset', onClick: () => dispatch({ type: 'SWAP_SERVE', courtId: court.id }), aria: 'Swap which team serves first' });
+  if (t.serve && !m.log.length) controls.push({ label: tr('Serve'), icon: 'reset', onClick: () => dispatch({ type: 'SWAP_SERVE', courtId: court.id }), aria: tr('Swap which team serves first') });
   return [hdr, ScoreStage({
     rules, game: m, nameA: A, nameB: B,
     serve: serveInfo({
       sport: t.sport, rules, game: m, serve: t.serve && Object.assign({}, t.serve, { first: m.serveFirst || 'A' }),
       doubles: t.format === 'doubles', names: { A: m.teams.teamA, B: m.teams.teamB }, teamNames: { A, B },
     }),
-    unit: court.name + '  ·  Round ' + m.round, onTap: side => courtTap(court.id, side), controls,
+    unit: court.name + '  ·  ' + tr('Round {n}', { n: m.round }), onTap: side => courtTap(court.id, side), controls,
   })];
 }
 
@@ -924,7 +941,7 @@ function courtTap(courtId, side) {
 function finishCourtMatch(courtId) {
   const court = courtById(session, courtId), m = matchOnCourt(session, courtId);
   const winners = m.winner === 'A' ? m.teams.teamA : m.teams.teamB;
-  courtReady = { courtId, recap: court.name + ': ' + winners.join(' & ') + ' won ' + scoreLine(m, '–') };
+  courtReady = { courtId, recap: tr('{court}: {winners} won {score}', { court: court.name, winners: winners.join(' & '), score: scoreLine(m, '–') }) };
   nav = 'courtReady';                            // set first so the re-render inside dispatch() doesn't flash the next match
   dispatch({ type: 'FINISH_MATCH', courtId });
 }
@@ -975,9 +992,9 @@ function offerResume() {
   if (!quick || quick.status !== 'playing' || !quick.game.log.length || nav !== 'sports') return;
   const q = quick;
   confirmModal({
-    title: 'Resume match?',
+    title: tr('Resume match?'),
     text: sportName(q.sport) + ' · ' + q.nameA + ' ' + scoreLine(q.game, ' – ') + ' ' + q.nameB,
-    yes: 'Resume', no: 'Discard', danger: false,
+    yes: tr('Resume'), no: tr('Discard'), danger: false,
     onYes: () => { track('match_resumed'); go('quick'); },
     onNo: () => { if (quick === q) removeQuick(); },
   });
@@ -986,7 +1003,7 @@ function offerResume() {
 // /padel (a QR sticker, a bio link, a search result) opens a Quick Match for that sport, ready to score, with no other screens.
 // Home is the entry underneath it, so Back from the match lands on the sport menu. An unknown path is just the home screen.
 function openDeepLink(sport) {
-  if (seoTitle(sport)) document.title = seoTitle(sport);                         // right title even when served from the offline cache
+  if (seoTitle(sport, getLang())) document.title = seoTitle(sport, getLang());                         // right title even when served from the offline cache
   try { history.replaceState({ screen: 'sports' }, ''); } catch (e) {}           // the address keeps the sport path (/badminton); going home sets it back to /
   nav = 'sports';
   render();

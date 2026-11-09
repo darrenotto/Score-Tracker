@@ -1,4 +1,5 @@
 import { newGame } from './scoreLogic.js';
+import { t as tr } from '../i18n/index.js';
 
 // Small pure helpers about a Quick Match object (see startQuickMatch in app.js for its shape).
 // A match ends either by reaching the winning score (game.winner) or because the players pressed "End match"
@@ -45,8 +46,8 @@ export function tally(q, includeCurrent) {
 export function seriesText(q, includeCurrent) {
   const t = tally(q, includeCurrent);
   if (!t.n) return '';
-  if (t.a === t.b) return 'Series level ' + t.a + '–' + t.b;
-  return (t.a > t.b ? q.nameA : q.nameB) + ' leads ' + Math.max(t.a, t.b) + '–' + Math.min(t.a, t.b);
+  if (t.a === t.b) return tr('Series level {a}–{b}', { a: t.a, b: t.b });
+  return tr('{name} leads {a}–{b}', { name: t.a > t.b ? q.nameA : q.nameB, a: Math.max(t.a, t.b), b: Math.min(t.a, t.b) });
 }
 
 // Same sport, same names, score back to 0-0; the finished game goes into the series. swap: the teams change sides.
@@ -74,7 +75,7 @@ export const BESTOF_SPORTS = ['badminton', 'tableTennis', 'squash', 'volleyball'
 export const supportsBestOf = sport => BESTOF_SPORTS.indexOf(sport) >= 0;
 export const bestOfOptions = sport => (sport === 'volleyball' ? [1, 3, 5] : [1, 3]);
 export const defaultBestOf = sport => (supportsBestOf(sport) ? 3 : 1);
-export const bestOfLabel = n => (n > 1 ? 'Best of ' + n : '1 game');
+export const bestOfLabel = n => (n > 1 ? tr('Best of {n}', { n }) : tr('1 game'));
 export const bestOfOf = q => (q && supportsBestOf(q.sport) && q.bestOf > 1 ? q.bestOf : 1);
 export const isMultiGame = q => bestOfOf(q) > 1;
 export const winsNeeded = q => Math.ceil(bestOfOf(q) / 2);

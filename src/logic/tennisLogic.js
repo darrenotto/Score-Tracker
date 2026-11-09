@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 // Tennis / padel scoring: points -> games -> set. One "game" object in the rest of the app is one SET.
 // The whole state is derived by replaying the list of point winners, so undo is just "drop the last one".
 //
@@ -41,17 +42,17 @@ export function tennisStatus(game, rules, nameA, nameB) {
   const cur = tennisState(game.log, rules);
   const parts = [];
   let advantage = false;
-  if (cur.tiebreak) parts.push('Tiebreak — first to 7, win by 2');
+  if (cur.tiebreak) parts.push(t('Tiebreak — first to 7, win by 2'));
   else if (cur.pointA >= 3 && cur.pointB >= 3) {
-    if (rules.noAd) { advantage = true; parts.push('Golden point — next point wins the game'); }
-    else if (cur.pointA === cur.pointB) parts.push('Deuce');
-    else { advantage = true; parts.push((cur.pointA > cur.pointB ? nameA : nameB) + ' advantage'); }
+    if (rules.noAd) { advantage = true; parts.push(t('Golden point — next point wins the game')); }
+    else if (cur.pointA === cur.pointB) parts.push(t('Deuce'));
+    else { advantage = true; parts.push(t('{name} advantage', { name: cur.pointA > cur.pointB ? nameA : nameB })); }
   }
   ['A', 'B'].forEach(side => {
     const next = tennisState(game.log.concat(side), rules), name = side === 'A' ? nameA : nameB;
-    if (next.winner === side) parts.push('Set point: ' + name);
-    else if (next['score' + side] > cur['score' + side] && !advantage) parts.push('Game point: ' + name);
+    if (next.winner === side) parts.push(t('Set point: {name}', { name }));
+    else if (next['score' + side] > cur['score' + side] && !advantage) parts.push(t('Game point: {name}', { name }));
   });
   const N = rules.winAt || 6;
-  return parts.join(' · ') || 'Set to ' + N + ' games, win by 2 · tiebreak at ' + N + '–' + N;
+  return parts.join(' · ') || t('Set to {n} games, win by 2 · tiebreak at {n}–{n}', { n: N });
 }

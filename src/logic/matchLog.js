@@ -9,12 +9,13 @@
 //     at:'2026-10-20T10:15:00.000Z'   (ISO UTC; shown in local time), sec:duration, photo?: data URL (max 1080px) }
 // Storage can be full or blocked (private mode): every function here tolerates that and never throws.
 import { KEYS } from './keys.js';
+import { t } from '../i18n/index.js';
 import { matchWinner, matchGames, bestOfOf } from './quickMatch.js';
 
 const SIDE_MAX = 30;                                              // longest name we keep
 export const RECENT_MAX = 12;
 export const PHOTO_BANNER_BYTES = 4 * 1024 * 1024;                // above this the History screen offers to remove old photos
-const PLACEHOLDER = /^(left|right|team ?[ab]|player ?[1-4]|home|away)$/i;   // default names: kept in the log, but not a "player"
+const PLACEHOLDER = /^(left|right|team ?[ab]|player ?[1-4]|home|away|kiri|kanan|tim ?[ab]|pemain ?[1-4])$/i;   // default names: kept in the log, but not a "player"
 
 const store = s => s || (typeof localStorage !== 'undefined' ? localStorage : null);
 
@@ -183,7 +184,7 @@ export function h2hLines(list, rec, sportName) {
   const A = sideLabel(rec.a), B = sideLabel(rec.b);
   return {
     record: A + ' ' + hh.a + ' - ' + hh.b + ' ' + B + (sportName ? ' · ' + sportName : ''),
-    streak: hh.streak.n ? (hh.streak.side === 'A' ? A : B) + ' has won ' + hh.streak.n + ' in a row' : null,
+    streak: hh.streak.n ? t('{name} has won {n} in a row', { name: hh.streak.side === 'A' ? A : B, n: hh.streak.n }) : null,
   };
 }
 

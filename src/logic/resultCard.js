@@ -4,6 +4,9 @@
 //
 // d: { sport (key), icon (emoji), sportName, a: [names], b: [names], winner: 'A'|'B', scoreA, scoreB, tb? (loser's tiebreak points),
 //      detail? (e.g. "7–6 (5), 6–4"), date (ms), photo? (data URL), host (e.g. "duelpoin.com"), size?: 'feed'|'story' }
+import { T, translate, getLang, localeFor } from '../i18n/index.js';
+const tr = (d, s) => translate(d.lang || getLang(), s);          // card text follows the language it is shared in (d.lang), else the app's
+
 export const CARD_W = 1080, CARD_H = 1350, STORY_H = 1920;
 export const cardHeight = size => (size === 'story' ? STORY_H : CARD_H);
 export const NAME_LINE_MAX = 18;                    // characters per name line; longer names end in an ellipsis
@@ -48,7 +51,7 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 
-export const cardDate = ms => new Date(ms || Date.now()).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+export const cardDate = (ms, lang) => new Date(ms || Date.now()).toLocaleDateString(localeFor(lang || getLang()), { day: 'numeric', month: 'short', year: 'numeric' });
 
 export async function drawResultCard(d) {
   const H = cardHeight(d.size), story = H > CARD_H, off = H - CARD_H;       // off: extra height, shared by the middle and the footer
@@ -91,7 +94,7 @@ export async function drawResultCard(d) {
   x.font = '800 46px ' + FONT;
   x.fillText(fitText(x, (d.sportName || '').toUpperCase(), 560), hasPhoto ? 140 : 64, hy);
   x.textAlign = 'right'; x.font = '600 38px ' + FONT; x.fillStyle = hasPhoto ? C.text : C.soft;
-  x.fillText(cardDate(d.date), CARD_W - 64, hy);
+  x.fillText(cardDate(d.date, d.lang), CARD_W - 64, hy);
 
   // the score: two columns, the winner lit up
   const mid = off / 2;
@@ -110,7 +113,7 @@ export async function drawResultCard(d) {
     names.forEach((n, i) => x.fillText(fitText(x, n, COLW), c.cx, 985 + mid + i * 58));
     if (win) {
       x.font = '800 30px ' + FONT;
-      const label = 'WINNER', tw = x.measureText(label).width + 56, by = 1018 + mid + (lines - 1) * 58;
+      const label = tr(d, T('WINNER')), tw = x.measureText(label).width + 56, by = 1018 + mid + (lines - 1) * 58;
       x.fillStyle = C.accent; roundRect(x, c.cx - tw / 2, by, tw, 52, 26); x.fill();
       x.fillStyle = C.onAccent; x.fillText(label, c.cx, by + 37);
     }
@@ -127,7 +130,7 @@ export async function drawResultCard(d) {
   const fy = off - (story ? 60 : 0);
   x.fillStyle = 'rgba(255,255,255,.14)'; x.fillRect(64, 1215 + fy, CARD_W - 128, 2);
   x.font = '700 36px ' + FONT; x.fillStyle = C.text;
-  const footer = 'Scored with DuelPoin' + (d.host ? ' · ' + d.host : '');
+  const footer = tr(d, T('Scored with DuelPoin')) + (d.host ? ' · ' + d.host : '');
   x.fillText(fitText(x, footer, CARD_W - 128), CARD_W / 2, 1285 + fy);
 
   return canvas;

@@ -1,9 +1,7 @@
 // Shared by the /api functions (files starting with _ are never deployed as routes).
 // These endpoints are public URLs that crawlers (WhatsApp, Facebook, X) fetch, so every input is untrusted:
 // GET only, a small base64url payload, a strict schema, no stack traces, no CORS headers.
-import { decodeMatch } from '../src/logic/matchLink.js';
-import { headline, gamesText, sideLabel } from '../src/logic/matchLog.js';
-import { sportInfo } from '../src/logic/sportRules.js';
+import { decodeMatch, matchSummary } from '../src/logic/matchLink.js';
 
 export const D_MAX = 1400;                       // base64url characters: about 1 KB of JSON once decoded
 
@@ -27,9 +25,5 @@ export function readMatch(url) {
 
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-export function describe(rec) {
-  const hd = headline(rec), win = sideLabel(rec.winner === 'A' ? rec.a : rec.b), lose = sideLabel(rec.winner === 'A' ? rec.b : rec.a);
-  const sport = (sportInfo[rec.sport] || { name: rec.sport }).name;
-  const score = rec.games.length === 1 ? Math.max(hd.a, hd.b) + '–' + Math.min(hd.a, hd.b) : gamesText(rec);
-  return { title: win + ' beat ' + lose + ' ' + score + ' in ' + sport, sport, win, lose, score };
-}
+// The title and wording follow the SHARER's language (rec.lang comes from the link).
+export const describe = rec => matchSummary(rec);

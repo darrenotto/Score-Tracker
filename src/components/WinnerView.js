@@ -1,6 +1,7 @@
 import { h } from '../dom.js';
 import { icon } from './Icons.js';
 import { openLightbox } from './PhotoGallery.js';
+import { t } from '../i18n/index.js';
 
 // The fit-to-viewport result screen used for: Quick Match winner, Game/Set complete, Court match complete, Champion.
 // Portrait stacks hero + actions; landscape puts them side by side (CSS: .qm-win).
@@ -11,10 +12,10 @@ import { openLightbox } from './PhotoGallery.js';
 // Five stars: tapping star N fills 1..N and hands N to onRate (the app opens the feedback form with it pre-selected).
 function ratingRow(onRate) {
   const stars = [1, 2, 3, 4, 5].map(n => h('button', {
-    type: 'button', class: 'qm-rate-star', 'aria-label': 'Rate ' + n + ' out of 5',
+    type: 'button', class: 'qm-rate-star', 'aria-label': t('Rate {n} out of 5', { n }),
     onclick: () => { stars.forEach((b, i) => b.classList.toggle('on', i < n)); onRate(n); },
   }, icon('star', 22)));
-  return h('div', { class: 'qm-rate' }, h('div', { class: 'qm-rate-prompt' }, 'How did DuelPoin do today?'), h('div', { class: 'qm-rate-stars' }, stars));
+  return h('div', { class: 'qm-rate' }, h('div', { class: 'qm-rate-prompt' }, t('How did DuelPoin do today?')), h('div', { class: 'qm-rate-stars' }, stars));
 }
 
 export function WinnerView(o) {
@@ -35,8 +36,8 @@ export function WinnerView(o) {
       // extras (results list, photos) scroll inside their own area; the buttons below are always on screen
       o.sideTop || photos.length ? h('div', { class: 'qm-win-extra' },
         o.sideTop || null,
-        photos.length ? h('div', { class: 'qm-thumbs', 'aria-label': 'Photos' }, photos.map((src, i) =>
-          h('button', { type: 'button', class: 'qm-thumb', 'aria-label': 'View photo ' + (i + 1), onclick: () => openLightbox(src, o.onDeletePhoto ? () => o.onDeletePhoto(i) : null) },
+        photos.length ? h('div', { class: 'qm-thumbs', 'aria-label': t('Photos') }, photos.map((src, i) =>
+          h('button', { type: 'button', class: 'qm-thumb', 'aria-label': t('View photo {n}', { n: i + 1 }), onclick: () => openLightbox(src, o.onDeletePhoto ? () => o.onDeletePhoto(i) : null) },
             h('img', { src, alt: '' })))) : null) : null,
       h('div', { class: 'qm-win-actions' },
         btn('primary', o.primary),

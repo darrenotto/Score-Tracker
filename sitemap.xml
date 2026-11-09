@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://duelpoin.com/</loc></url>
+  <url><loc>https://duelpoin.com/id</loc></url>
   <url><loc>https://duelpoin.com/badminton</loc></url>
   <url><loc>https://duelpoin.com/volleyball</loc></url>
   <url><loc>https://duelpoin.com/tennis</loc></url>
@@ -8,6 +9,13 @@
   <url><loc>https://duelpoin.com/padel</loc></url>
   <url><loc>https://duelpoin.com/basketball</loc></url>
   <url><loc>https://duelpoin.com/squash</loc></url>
+  <url><loc>https://duelpoin.com/id/badminton</loc></url>
+  <url><loc>https://duelpoin.com/id/voli</loc></url>
+  <url><loc>https://duelpoin.com/id/tenis</loc></url>
+  <url><loc>https://duelpoin.com/id/tenis-meja</loc></url>
+  <url><loc>https://duelpoin.com/id/padel</loc></url>
+  <url><loc>https://duelpoin.com/id/basket</loc></url>
+  <url><loc>https://duelpoin.com/id/squash</loc></url>
   <url><loc>https://duelpoin.com/rules/badminton</loc></url>
   <url><loc>https://duelpoin.com/rules/volleyball</loc></url>
   <url><loc>https://duelpoin.com/rules/tennis</loc></url>

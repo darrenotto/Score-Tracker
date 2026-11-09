@@ -1,5 +1,6 @@
 // Pure tournament functions. All return new objects; nothing mutates.
-import { getRules, sports, unitName } from './sports.js';
+import { getRules, sports, unitName, unitPlural } from './sports.js';
+import { t as tr } from '../i18n/index.js';
 import { newGame, addPoint, undoPoint, scoreLine } from './scoreLogic.js';
 import { serveInfo } from './serveLogic.js';
 
@@ -12,8 +13,8 @@ export function createTournament(cfg) {
   return {
     id: 'tournament_' + now, name: cfg.name || 'Tournament',
     sport: cfg.sport, target: cfg.target, noAd: !!cfg.noAd, serve: cfg.serve || null, format: cfg.format, bestOf: cfg.bestOf,
-    teamA: { name: cfg.teamA || 'Team A', players: cfg.playersA },
-    teamB: { name: cfg.teamB || 'Team B', players: cfg.playersB },
+    teamA: { name: cfg.teamA || tr('Team A'), players: cfg.playersA },
+    teamB: { name: cfg.teamB || tr('Team B'), players: cfg.playersB },
     rounds: [newRound(1)],
     currentRound: 1,
     matchWinner: null,
@@ -41,7 +42,8 @@ export const teamOf = (t, side) => (side === 'A' ? t.teamA : t.teamB);
 export const teamName = (t, side) => teamOf(t, side).name;
 export const playersText = (t, side) => teamOf(t, side).players.filter(Boolean).join(' & ');
 export const rulesOf = t => getRules(t.sport, t.target, t.noAd);
-export const unitOf = t => unitName(t.sport);               // "Set" for tennis/padel, else "Round"
+export const unitOf = t => unitName(t.sport);
+export const unitsOf = t => unitPlural(t.sport);               // "Set" for tennis/padel, else "Round"
 
 // Who is serving in the current round/set (null when "Track who's serving" is off).
 // Tennis/padel keep rotating across sets (counted in games); in badminton the previous game's winner serves first.
@@ -99,12 +101,12 @@ export const photoCount = t => t.rounds.reduce((n, r) => n + r.photos.length, 0)
 
 export function resultLines(t) {
   return t.rounds.filter(r => r.winner || r.log.length).map(r =>
-    unitOf(t) + ' ' + r.round + ': ' + teamName(t, 'A') + ' ' + scoreLine(r, '-') + ' ' + teamName(t, 'B'));
+    tr('{unit} {n}: {a} {score} {b}', { unit: unitOf(t), n: r.round, a: teamName(t, 'A'), score: scoreLine(r, '-'), b: teamName(t, 'B') }));
 }
 
 export function shareText(t) {
   const s = seriesScore(t.rounds);
   const w = t.matchWinner;
-  return '🏆 ' + (w ? teamName(t, w) + ' wins ' + Math.max(s.A, s.B) + '-' + Math.min(s.A, s.B) : 'Match in progress') +
-    ' (' + sports[t.sport].name + ', best of ' + t.bestOf + ')\n' + resultLines(t).join('\n') + '\n— DuelPoin';
+  return '🏆 ' + (w ? tr('{name} wins {a}-{b}', { name: teamName(t, w), a: Math.max(s.A, s.B), b: Math.min(s.A, s.B) }) : tr('Match in progress')) +
+    ' (' + sports[t.sport].name + ', ' + tr('best of {n}', { n: t.bestOf }) + ')\n' + resultLines(t).join('\n') + '\n— DuelPoin';
 }

@@ -47,7 +47,7 @@
       "destination": "/squash.html"
     },
     {
-      "source": "/((?!(?:about|privacy|contact|terms|rules|m)(?:/|$))(?!.*\\.).*)",
+      "source": "/((?!(?:about|privacy|contact|terms|rules|m|id)(?:/|$))(?!.*\\.).*)",
       "destination": "/index.html"
     }
   ],

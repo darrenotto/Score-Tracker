@@ -4,6 +4,7 @@
 import { TEMPLATE } from './_m-template.js';
 import { methodGuard, readMatch, describe, esc } from './_lib.js';
 import { siteUrl } from '../src/config.js';
+import { T, translate } from '../src/i18n/index.js';
 
 export const config = { runtime: 'edge' };
 
@@ -17,7 +18,7 @@ export default function handler(request) {
   let html = TEMPLATE;
   if (m.state === 'ok') {
     const d = describe(m.rec), site = siteUrl(), link = site + '/m?d=' + m.d, image = site + '/api/og?d=' + m.d;
-    const desc = 'Scored with DuelPoin, the free score keeper. Tap, tap, done.';
+    const desc = translate(m.rec.lang, T('Scored with DuelPoin, the free score keeper. Tap, tap, done.'));
     html = html.replace(/<title>[^<]*<\/title>/, () => '<title>' + esc(d.title) + ' | DuelPoin</title>');
     html = setMeta(html, 'name', 'description', desc);
     html = setMeta(html, 'property', 'og:title', d.title);

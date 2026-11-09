@@ -1,10 +1,11 @@
+import { t as tr } from '../i18n/index.js';
 // Court-based assignment: when a court is idle, the next players in the FIFO queue take it.
 import { draft } from './sessionState.js';
 import { playerById } from './playerQueueLogic.js';
 import { generateRounds, roundOfNewMatch } from './roundGenerationLogic.js';
 
 export const playersPerMatch = format => (format === 'singles' ? 2 : 4);
-export const courtLabel = i => 'Court ' + (i < 26 ? String.fromCharCode(65 + i) : i + 1);
+export const courtLabel = i => tr('Court {x}', { x: i < 26 ? String.fromCharCode(65 + i) : i + 1 });
 
 export function createSession(cfg) {
   const now = Date.now();
@@ -17,7 +18,7 @@ export function createSession(cfg) {
     }
   });
   const t = {
-    id: 'session_' + now, name: cfg.name || 'Court session',
+    id: 'session_' + now, name: cfg.name || tr('Court session'),
     sport: cfg.sport, target: cfg.target, noAd: !!cfg.noAd, serve: cfg.serve || null, format: cfg.format,
     courts: cfg.courtNames.map((name, i) => ({ id: 'court' + (i + 1), name: name || courtLabel(i), status: 'idle', currentMatch: null })),
     playerPool,

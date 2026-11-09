@@ -4,6 +4,7 @@
 import { FEEDBACK_ENDPOINT, APP_VERSION } from '../config.js';
 import { getSource } from './deepLinks.js';
 import { KEYS } from './keys.js';
+import { T } from '../i18n/index.js';
 
 const K = { finished: KEYS.fbFinished, snooze: KEYS.fbSnooze, queue: KEYS.fbQueue };
 const DAY = 86400000, QUEUE_MAX = 20;
@@ -30,7 +31,7 @@ export const snoozeFeedback = (days) => write(K.snooze, String(now() + (days || 
 export const shouldShowRating = () => matchesFinished() >= 2 && !isSnoozed();
 
 // ---------- the form ----------
-export const TOPICS = ['Scoring', 'Bug', 'Add a sport', 'Design', 'Other'];
+export const TOPICS = [T('Scoring'), T('Bug'), T('Add a sport'), T('Design'), T('Other')];      // (the text sent to Formspree stays English; the modal shows t(topic))
 export const COMMENT_MAX = 1000;
 export const canSend = f => !!(f && (f.rating >= 1 || String(f.comment || '').trim().length >= 3));
 export const validEmail = e => !String(e || '').trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e).trim());

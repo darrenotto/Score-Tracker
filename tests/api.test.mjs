@@ -61,6 +61,15 @@ for (const q of ['', '?d=%%%%', '?d=' + 'A'.repeat(1500), '?ref=share']) {
 ok((await page(req('/m?d=' + good, 'POST'))).status === 405, 'm: POST -> 405');
 ok(!(await page(req('/m?d=' + good))).headers.get('access-control-allow-origin'), 'm: no CORS header');
 
+// ---- Indonesian: the preview follows the sharer's language (it travels in the link)
+const idPayload = encodeMatch(rec(['Darren'], ['Budi'], [{ a: 21, b: 7 }]), 'id');
+html = await (await page(req('/m?d=' + idPayload))).text();
+ok(html.includes('content="Darren mengalahkan Budi 21–7 di Badminton"') && html.includes('Skor dicatat dengan DuelPoin, pencatat skor gratis'), 'm: an Indonesian link gets an Indonesian title and description');
+ok(html.includes('<meta property="og:image" content="https://duelpoin.com/api/og?d=' + idPayload + '">'), 'm: the image address keeps the language');
+r = await og(req('/api/og?d=' + idPayload));
+ok(r.status === 200 && r.headers.get('content-type') === 'image/png', 'og: an Indonesian payload renders');
+const idLink = matchLinkUrl(rec(['Darren'], ['Budi'], [{ a: 21, b: 7 }]), 'share', 'id');
+ok(idLink.length < 1100 && idLink.endsWith('&ref=share'), 'link: the Indonesian link is still small');
 // ---- the shared link format
 const link = matchLinkUrl(rec(['Darren'], ['Budi'], [{ a: 21, b: 7 }]));
 ok(link.startsWith('https://duelpoin.com/m?d=') && link.endsWith('&ref=share') && link.length < 1100 && !link.includes('#'), 'link: https://duelpoin.com/m?d=<payload>&ref=share');

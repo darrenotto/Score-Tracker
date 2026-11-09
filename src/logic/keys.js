@@ -16,6 +16,7 @@ export const KEYS = {
   fbFinished: 'duelpoin.feedbackFinished.v1',
   fbSnooze: 'duelpoin.feedbackSnoozeUntil.v1',
   fbQueue: 'duelpoin.feedbackQueue.v1',
+  lang: 'duelpoin.lang.v1',                          // 'en' | 'id': the language the player picked with the EN / ID toggle
   migrated: 'duelpoin.migrated.v1',
 };
 
