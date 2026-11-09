@@ -6,15 +6,15 @@
 //
 // Events (names are the contract; see README):
 //   match_started {sport,mode}            scoring screen opens for a new match
-//   match_completed {sport,mode,has_photo}  match end screen shows
-//   share_tapped {sport}                  Share button pressed
-//   share_completed {method}              native | download | copy_link
-//   share_link_opened                     /m page loaded with ?ref=share
-//   share_cta_clicked                     "Score your own match" pressed on /m
+//   match_finished {sport,mode,has_photo}   match end screen shows
+//   share_opened {sport}                  Share button pressed (the preview sheet opens)
+//   result_shared {method,format}         method: native | save_image | copy_link | whatsapp; format: post | story
+//   shared_link_opened                    /m page loaded with ?ref=share (or ?ref=wa)
+//   shared_link_cta_clicked               "Score your own match" pressed on /m
 //   rematch_tapped {sport}
 //   history_opened {matches_count}
 //   (also: match_resumed, rules_opened, feedback_opened, feedback_submitted, feedback_dismissed)
-import { UMAMI_WEBSITE_ID, UMAMI_SCRIPT_SRC } from '../config.js';
+import { UMAMI_WEBSITE_ID, UMAMI_SCRIPT_SRC, siteHost } from '../config.js';
 import { getSource } from './deepLinks.js';
 
 export const analyticsEnabled = () => /^[0-9a-f-]{20,}$/i.test(String(UMAMI_WEBSITE_ID || ''));
@@ -41,6 +41,7 @@ export function initAnalytics() {
     if (!analyticsEnabled()) return;
     const s = document.createElement('script');
     s.defer = true; s.src = UMAMI_SCRIPT_SRC; s.setAttribute('data-website-id', UMAMI_WEBSITE_ID);
+    s.setAttribute('data-domains', siteHost());                // the tracker only runs on duelpoin.com (not on localhost, previews or copies of the site)
     s.onload = () => { while (waiting.length) { const e = waiting.shift(); deliver(e.name, e.props); } };
     s.onerror = () => { waiting.length = 0; };              // blocked or offline: fine
     document.head.append(s);

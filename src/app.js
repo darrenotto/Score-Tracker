@@ -455,7 +455,7 @@ function renameTeam(side) {
 
 // Every finished Quick Match counts once toward showing the rating row (from the 2nd one on), even if it is undone and finished again.
 function countFinished() { if (!quick.counted) { quick.counted = true; countFinishedMatch(); } }
-function trackFinished(manual) { track('match_completed', { has_photo: quick.photos.length > 0, duration_sec: Math.max(1, Math.round((quick.endTime - quick.startTime) / 1000)), ended_manually: !!manual }); }
+function trackFinished(manual) { track('match_finished', { has_photo: quick.photos.length > 0, duration_sec: Math.max(1, Math.round((quick.endTime - quick.startTime) / 1000)), ended_manually: !!manual }); }
 let swapNext = false;                                 // "Swap sides" on the result screen, for the next rematch
 
 // "End" on the scoreboard: finish now, with whoever is ahead as the winner (a level score has no winner to crown).
@@ -723,7 +723,7 @@ function tournamentUndo() {
 function advance() {
   if (tournament.matchWinner) {
     tournament = T.finishTournament(tournament);
-    track('match_completed', { has_photo: T.photoCount(tournament) > 0, ended_manually: false });
+    track('match_finished', { has_photo: T.photoCount(tournament) > 0, ended_manually: false });
     recordTournament();
     persistTournament(); go('tournSummary');
   } else {

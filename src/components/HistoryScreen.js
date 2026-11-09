@@ -72,7 +72,7 @@ export function openMatchDetail(o) {
     r.photo ? h('button', { type: 'button', class: 'qm-thumb det-photo', 'aria-label': 'View photo', onclick: () => openLightbox(r.photo, null) }, h('img', { src: r.photo, alt: '' })) : null,
     h('div', { class: 'sheet-actions' },
       h('button', { type: 'button', class: 'btn primary-btn big', onclick: () => { sheet.close(); o.onShare(r); } }, icon('share', 20), h('span', {}, 'Share result')),
-      h('button', { type: 'button', class: 'btn secondary-btn', onclick: async () => { const ok = await copyText(linkOf(r)); if (ok) { track('share_completed', { method: 'copy_link' }); toast('Link copied'); } else toast('Could not copy the link'); } }, icon('chat', 20), h('span', {}, 'Copy link')),
+      h('button', { type: 'button', class: 'btn secondary-btn', onclick: async () => { const ok = await copyText(linkOf(r)); if (ok) { track('result_shared', { method: 'copy_link', format: 'post', sport: r.sport }); toast('Link copied'); } else toast('Could not copy the link'); } }, icon('chat', 20), h('span', {}, 'Copy link')),
       h('button', { type: 'button', class: 'btn secondary-btn', onclick: () => { sheet.close(); o.onRematch(r); } }, icon('reset', 20), h('span', {}, 'Play again')),
       h('button', { type: 'button', class: 'btn danger', onclick: () => confirmModal({
         title: 'Delete this match?', text: 'It is removed from your history and from head-to-head records. This cannot be undone.', yes: 'Delete',

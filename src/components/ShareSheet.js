@@ -7,7 +7,7 @@ import { track } from '../logic/analytics.js';
 // Where files can't be shared (most desktops) the main button saves the PNG instead; Copy link always works.
 // Works offline: the card is drawn on the device. `rec` is a match record (see matchLog.js).
 export function openShareSheet(rec) {
-  track('share_tapped', { sport: rec.sport });
+  track('share_opened', { sport: rec.sport });
   let size = 'feed', blob = null, url = null, token = 0, busy = false;
   const img = h('img', { class: 'share-prev feed', alt: 'Preview of the result card' });
   const note = h('p', { class: 'muted small share-note', 'aria-live': 'polite' }, 'Making your card…');
@@ -37,14 +37,14 @@ export function openShareSheet(rec) {
     const how = await shareRecord(rec, size, blob);
     busy = false; mainBtn.disabled = false;
     if (how === 'native' || how === 'download') {
-      track('share_completed', { method: how });
+      track('result_shared', { method: how === 'download' ? 'save_image' : how, format: size === 'story' ? 'story' : 'post', sport: rec.sport });
       if (how === 'download') toast('Image saved');
     } else if (how === 'failed') toast('Could not share. Try Copy link.');
     // 'cancelled' (the player closed the phone's share sheet) is not an error: nothing to say
   }
   async function doCopy() {
     const ok = await copyText(linkOf(rec));
-    if (ok) { track('share_completed', { method: 'copy_link' }); toast('Link copied'); } else toast('Could not copy. Long-press the link in the message instead.');
+    if (ok) { track('result_shared', { method: 'copy_link', format: size === 'story' ? 'story' : 'post', sport: rec.sport }); toast('Link copied'); } else toast('Could not copy. Long-press the link in the message instead.');
   }
 
   const mainBtn = h('button', { type: 'button', class: 'btn primary-btn big', onclick: doShare, disabled: true }, icon(nativeFiles ? 'share' : 'image', 20), h('span', {}, nativeFiles ? 'Share' : 'Save image'));

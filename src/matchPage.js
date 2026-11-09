@@ -14,7 +14,7 @@ const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls)
 function cta() {
   const a = el('a', 'button', 'Score your own match');
   a.href = '/?ref=share';
-  a.addEventListener('click', () => track('share_cta_clicked'));
+  a.addEventListener('click', () => track('shared_link_cta_clicked'));
   return a;
 }
 
@@ -39,7 +39,7 @@ async function show(rec) {
 
 captureSource(location.search);
 initAnalytics();
-try { if (new URLSearchParams(location.search).get('ref') === 'share') track('share_link_opened'); } catch (e) { /* ignore */ }
+try { if (new URLSearchParams(location.search).get('ref') === 'share') track('shared_link_opened'); } catch (e) { /* ignore */ }
 const rec = decodeMatch(location.hash);
 if (!rec) showError(); else show(rec).catch(showError);
 window.addEventListener('hashchange', () => { const r = decodeMatch(location.hash); if (!r) showError(); else show(r).catch(showError); });
