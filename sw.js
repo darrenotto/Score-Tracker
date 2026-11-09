@@ -1,7 +1,7 @@
 // Offline-first service worker. Everything needed to start and play a match is pre-cached on install, so after
 // one online visit the app (and every sport deep link such as /padel) loads with no signal.
 // Bump CACHE whenever a file changes: old caches are deleted on activate.
-const CACHE = 'duelpoin-v6';
+const CACHE = 'duelpoin-v7';
 const SHELL = 'index.html';
 const ASSETS = [
   SHELL,
@@ -137,7 +137,11 @@ const STATIC_PAGE = /^\/(about|privacy|contact|terms|m|rules|rules\/[a-z-]+)\/?$
 const isShellPath = p => !STATIC_PAGE.test(p) && (p === '/' || !/\.[a-z0-9]+$/i.test(p));
 const staticFile = p => { const m = STATIC_PAGE.exec(p); return m ? '/' + m[1] + (m[1] === 'rules' ? '/index.html' : '.html') : null; };
 
-// Same-origin: answer from the cache instantly and refresh it in the background (so updates arrive on the next load).
+// Same-origin: answer from the cache. Files that were pre-cached are NEVER refreshed one by one: a page must always get app.js and
+// every module it imports from the same release, otherwise a deploy that renames an export leaves a phone with old + new files
+// mixed, the module graph throws, and the app never starts (only the static "Loading the scoreboard…" text shows). A release
+// reaches users as a whole: bump CACHE, the new worker pre-caches every file, then takes over. Anything not pre-cached is fetched
+// from the network and kept.
 // Left completely alone (the browser handles them, the service worker never sees a response): every cross-origin request
 // (Google AdSense / DoubleClick ad domains, formspree.io, analytics, sign-in), /ads.txt and /_vercel/insights/, which must always come
 // fresh from the server.
@@ -150,7 +154,7 @@ self.addEventListener('fetch', e => {
   const key = shell ? SHELL : file || e.request;
   e.respondWith(caches.open(CACHE).then(cache =>
     (shell || file ? cache.match(key) : cache.match(e.request, { ignoreSearch: true })).then(hit => {
-      const net = fetch(key).then(async res => { if (!res.ok) return res; const copy = await plain(res); cache.put(key, copy.clone()); return copy; }).catch(() => hit);
-      return hit || net;
+      if (hit) return hit;
+      return fetch(key).then(async res => { if (!res.ok) return res; const copy = await plain(res); cache.put(key, copy.clone()); return copy; });
     })));
 });
