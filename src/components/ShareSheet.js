@@ -49,13 +49,15 @@ export function openShareSheet(rec) {
 
   const mainBtn = h('button', { type: 'button', class: 'btn primary-btn big', onclick: doShare, disabled: true }, icon(nativeFiles ? 'share' : 'image', 20), h('span', {}, nativeFiles ? 'Share' : 'Save image'));
   const sheet = openSheet('Share result',
-    h('div', { class: 'share-stage' }, img), note, seg,
+    h('div', { class: 'share-stage' }, img), seg, note,
     h('div', { class: 'sheet-actions' },
       mainBtn,
-      h('button', { type: 'button', class: 'btn secondary-btn', onclick: doCopy }, icon('chat', 20), h('span', {}, 'Copy link')),
-      h('button', { type: 'button', class: 'btn secondary-btn', onclick: () => sheet.close() }, h('span', {}, 'Close'))));
+      h('div', { class: 'share-row' },
+        h('button', { type: 'button', class: 'btn secondary-btn', onclick: doCopy }, icon('chat', 20), h('span', {}, 'Copy link')),
+        h('button', { type: 'button', class: 'btn secondary-btn', onclick: () => sheet.close() }, h('span', {}, 'Close')))));
   const close = sheet.close;
   sheet.close = () => { token++; if (url) URL.revokeObjectURL(url); close(); };
+  sheet.body.classList.add('share-body');                 // the card shrinks so the size toggle and the buttons always fit (see style.css)
   drawSeg(); load();
   return sheet;
 }
