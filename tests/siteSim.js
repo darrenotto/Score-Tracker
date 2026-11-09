@@ -102,7 +102,9 @@ export async function run() {
   check(/pathname === '\/ads\.txt' \|\| url\.pathname\.indexOf\('\/_vercel\/insights\/'\) === 0\) return/.test(sw) && /url\.origin !== location\.origin\) return/.test(sw), 'service worker leaves /ads.txt, /_vercel/insights/ and every Google domain alone');
   check(!/googlesyndication|doubleclick/.test(sw), 'service worker never mentions or caches ad domains');
   // clean URLs make Vercel answer /index.html and /privacy.html with a redirect; a redirected response given to a page navigation is a network error (ERR_FAILED)
-  check(/await plain\(res\)/.test(sw) && /plain\(res\)/.test(sw.slice(sw.indexOf('const net = fetch'))), 'service worker stores and serves only plain (non-redirected) copies');
+  check(/await plain\(res\)/.test(sw) && /plain\(res\)/.test(sw.slice(sw.indexOf("addEventListener('fetch'"))), 'service worker stores and serves only plain (non-redirected) copies');
+  // a release must reach a page as a whole: cached files are never refreshed one by one (old + new modules mixed = app never starts)
+  check(/if \(hit\) return hit;/.test(sw) && !/const net = fetch/.test(sw), 'service worker serves pre-cached files from the versioned cache with no per-file background refresh');
   const plainFn = new Function(sw.slice(sw.indexOf('async function plain'), sw.indexOf("self.addEventListener('install'")) + '; return plain;')();
   const fake = { redirected: true, status: 200, statusText: 'OK', headers: new Headers({ 'content-type': 'text/html' }), blob: async () => new Blob(['hi']) };
   const rebuilt = await plainFn(fake);

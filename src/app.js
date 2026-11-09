@@ -52,6 +52,9 @@ import { hasPlayer } from './logic/playerQueueLogic.js';
 
 const app = document.getElementById('app');
 
+// A finished match's result screen is reopened only for this long (the player may still want to share it); after that the app opens on home.
+const RESULT_FRESH_MS = 30 * 60 * 1000;
+
 // ---------- state ----------
 migrateStorage();                                     // old ScoreTracker keys -> versioned duelpoin.*.v1 keys (copy only, nothing is deleted)
 let prefs = Object.assign({ dark: null, sound: true, user: null, screen: null, lastSport: null, targets: {}, noAd: {} }, store.loadPrefs());
@@ -108,7 +111,7 @@ const FIT_SCREENS = ['sports', 'quick', 'quickSummary', 'tournSetup', 'tourn', '
 function initialScreen() {
   const s = prefs.screen;
   if (s === 'quick' && quick && quick.status === 'playing' && !quick.game.log.length) return s;   // (a match with points asks "Resume?" instead, see boot)
-  if (s === 'quickSummary' && quick && quick.status === 'finished') return s;
+  if (s === 'quickSummary' && quick && quick.status === 'finished' && Date.now() - (quick.endTime || 0) < RESULT_FRESH_MS) return s;   // older than that: home (the Last Quick Match card is still there)
   if ((s === 'tourn' || s === 'tournPlay') && tournament && !tournament.finished) return s;
   if (s === 'tournSummary' && tournament && tournament.finished) return s;
   if ((s === 'courts' || s === 'courtPlay' || s === 'courtReady') && session && session.status !== 'completed') return 'courts';   // live scoring/ready screens reopen on the dashboard
