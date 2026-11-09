@@ -3,20 +3,79 @@
   "redirects": [
     {
       "source": "/:path*",
-      "has": [{ "type": "host", "value": "score-tracker-virid.vercel.app" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "score-tracker-virid.vercel.app"
+        }
+      ],
       "destination": "https://duelpoin.com/:path*",
       "permanent": true
     }
   ],
   "rewrites": [
-    { "source": "/m", "destination": "/api/m" },
-    { "source": "/badminton", "destination": "/badminton.html" },
-    { "source": "/volleyball", "destination": "/volleyball.html" },
-    { "source": "/tennis", "destination": "/tennis.html" },
-    { "source": "/table-tennis", "destination": "/table-tennis.html" },
-    { "source": "/padel", "destination": "/padel.html" },
-    { "source": "/basketball", "destination": "/basketball.html" },
-    { "source": "/squash", "destination": "/squash.html" },
-    { "source": "/((?!(?:about|privacy|contact|terms|rules|m)(?:/|$))(?!.*\\.).*)", "destination": "/index.html" }
+    {
+      "source": "/m",
+      "destination": "/api/m"
+    },
+    {
+      "source": "/badminton",
+      "destination": "/badminton.html"
+    },
+    {
+      "source": "/volleyball",
+      "destination": "/volleyball.html"
+    },
+    {
+      "source": "/tennis",
+      "destination": "/tennis.html"
+    },
+    {
+      "source": "/table-tennis",
+      "destination": "/table-tennis.html"
+    },
+    {
+      "source": "/padel",
+      "destination": "/padel.html"
+    },
+    {
+      "source": "/basketball",
+      "destination": "/basketball.html"
+    },
+    {
+      "source": "/squash",
+      "destination": "/squash.html"
+    },
+    {
+      "source": "/((?!(?:about|privacy|contact|terms|rules|m)(?:/|$))(?!.*\\.).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'sha256-rbTaSdDD+Sd+K8IZ66VS79bdI78bN8AwXXyN0/lD5fY=' https://cloud.umami.is https://partner.googleadservices.com https://www.googletagservices.com https://*.googlesyndication.com https://*.doubleclick.net https://*.adtrafficquality.google https://*.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://formspree.io https://cloud.umami.is https://api-gateway.umami.dev https://*.googlesyndication.com https://*.doubleclick.net https://*.adtrafficquality.google https://*.google.com; frame-src https://*.googlesyndication.com https://*.doubleclick.net https://*.adtrafficquality.google https://*.google.com; object-src 'none'; base-uri 'self'; form-action 'self' https://formspree.io; frame-ancestors 'none'; manifest-src 'self'; worker-src 'self'"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(), geolocation=()"
+        }
+      ]
+    }
   ]
 }

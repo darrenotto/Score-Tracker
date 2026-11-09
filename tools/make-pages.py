@@ -428,6 +428,18 @@ def rules_body(slug, key, info):
 <p>{others}</p>"""
 
 
+# ---------------------------------------------------------------- Content-Security-Policy hash
+def sync_csp_hash(inline_script):
+    """The one inline <script> in every page (the Vercel analytics queue) is allowed by hash in vercel.json. Keep that hash in step with the page text."""
+    import base64, hashlib
+    digest = base64.b64encode(hashlib.sha256(inline_script.encode("utf-8")).digest()).decode()
+    path = ROOT / "vercel.json"
+    text = path.read_text(encoding="utf-8")
+    new = re.sub(r"'sha256-[A-Za-z0-9+/=]+'", f"'sha256-{digest}'", text, count=1)
+    if new != text:
+        path.write_text(new, encoding="utf-8", newline="\n")
+
+
 # ---------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser()
@@ -482,6 +494,10 @@ def main():
     urls = ["/"] + [f"/{s}" for s in SPORTS] + [f"/rules/{s}" for s in SPORTS] + ["/rules", "/about", "/privacy", "/terms", "/contact"]
     write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
           + "".join(f"  <url><loc>{e(site + u)}</loc></url>\n" for u in urls) + "</urlset>\n")
+
+    inline = re.search(r"<script>(.*?)</script>", (ROOT / "about.html").read_text(encoding="utf-8"), re.S)
+    if inline:
+        sync_csp_hash(inline.group(1))
 
     print("site:", site, "| adsense:", pid if real_pub(pid) else "no publisher ID (no Google script, no ads.txt)")
 

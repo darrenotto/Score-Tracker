@@ -97,7 +97,17 @@ export async function run() {
   // ---- PWA manifest and service worker ----
   const man = JSON.parse((await text('/manifest.json')).body);
   check(man.name === 'DuelPoin' && man.short_name === 'DuelPoin' && man.start_url === '/' && man.scope === '/', 'manifest name, short_name, start_url, scope');
-  const sw = (await text('/sw.js')).body;
+  // security headers (L4): the CSP must allow exactly the one inline script the pages have (by hash), and block framing and plugins
+  const vj = JSON.parse((await text('/vercel.json')).body);
+  const hdrs = {}; ((vj.headers && vj.headers[0] && vj.headers[0].headers) || []).forEach(h => { hdrs[h.key] = h.value; });
+  const csp = hdrs['Content-Security-Policy'] || '';
+  const inl = /<script>([\s\S]*?)<\/script>/.exec((await text('/about.html')).body);
+  const digest = inl ? btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(inl[1].replace(/\r\n/g, '\n')))))) : '';
+  check(!!digest && csp.indexOf("'sha256-" + digest + "'") > 0, 'CSP allows the inline analytics-queue script by its current hash');
+  check(/default-src 'self'/.test(csp) && /frame-ancestors 'none'/.test(csp) && /object-src 'none'/.test(csp) && /base-uri 'self'/.test(csp) && !/script-src[^;]*'unsafe-eval'/.test(csp), 'CSP: self by default, no framing, no plugins, no eval');
+  check(/formspree\.io/.test(csp) && /pagead2|googlesyndication/.test(csp) && /umami/.test(csp), 'CSP allows Formspree, Umami and the Google ad domains');
+  check(hdrs['X-Frame-Options'] === 'DENY' && hdrs['X-Content-Type-Options'] === 'nosniff' && hdrs['Referrer-Policy'] === 'strict-origin-when-cross-origin' && /camera=\(self\)/.test(hdrs['Permissions-Policy'] || '') && /microphone=\(\)/.test(hdrs['Permissions-Policy'] || ''), 'X-Frame-Options, nosniff, Referrer-Policy and Permissions-Policy are set');
+  check(vj.rewrites.some(r => r.source === '/m' && r.destination === '/api/m'), '/m is served by the api/m function');  const sw = (await text('/sw.js')).body;
   check(/const CACHE = 'duelpoin-v\d+'/.test(sw) && /caches\.delete/.test(sw) && !/scoretracker/i.test(sw), 'service worker: new cache name, deletes old caches');
   check(/pathname === '\/ads\.txt' \|\| url\.pathname\.indexOf\('\/_vercel\/insights\/'\) === 0 \|\| url\.pathname\.indexOf\('\/api\/'\) === 0\) return/.test(sw) && /url\.origin !== location\.origin\) return/.test(sw), 'service worker leaves /ads.txt, /_vercel/insights/, /api/ and every Google domain alone');
   check(!/googlesyndication|doubleclick/.test(sw), 'service worker never mentions or caches ad domains');
