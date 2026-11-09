@@ -9,6 +9,7 @@
 //     at:'2026-10-20T10:15:00.000Z'   (ISO UTC; shown in local time), sec:duration, photo?: data URL (max 1080px) }
 // Storage can be full or blocked (private mode): every function here tolerates that and never throws.
 import { KEYS } from './keys.js';
+import { matchWinner, matchGames, bestOfOf } from './quickMatch.js';
 
 const SIDE_MAX = 30;                                              // longest name we keep
 export const RECENT_MAX = 12;
@@ -37,15 +38,15 @@ const gameOf = g => { const o = { a: g.scoreA | 0, b: g.scoreB | 0 }; if (g.tbA 
 
 // From a Quick Match object (src/app.js). Only a FINISHED match is ever turned into a record.
 export function recordFromQuick(q, now) {
-  const w = q.game.winner || q.manualWinner;
+  const w = matchWinner(q);                                   // best-of: the winner of the whole match (null while games remain)
   if (!w) return null;
   const dbl = q.format === 'doubles' && q.playersA && q.playersA.length === 2 && q.playersB && q.playersB.length === 2;
   const end = q.endTime || now || Date.now();
   return {
-    v: 1, id: q.recordId || uuid(), sport: q.sport, mode: 'quick', rules: { target: q.target, noAd: !!q.noAd },
+    v: 1, id: q.recordId || uuid(), sport: q.sport, mode: 'quick', rules: { target: q.target, noAd: !!q.noAd, bestOf: bestOfOf(q) },
     format: dbl ? 'doubles' : 'singles',
     a: dbl ? q.playersA.map(cleanName) : [cleanName(q.nameA)], b: dbl ? q.playersB.map(cleanName) : [cleanName(q.nameB)],
-    games: [gameOf(q.game)], winner: w, early: !!q.endedManually,
+    games: matchGames(q).map(gameOf), winner: w, early: !!q.endedManually || !!q.finishedHere,
     at: new Date(end).toISOString(), sec: Math.max(1, Math.round((end - (q.startTime || end)) / 1000)),
     photo: (q.photos && q.photos[0]) || undefined,
   };

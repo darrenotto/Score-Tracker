@@ -32,7 +32,7 @@ export const sportInfo = {
         'A serve that clips the net and lands in the correct box is good.' ] },
       { title: 'Winning', points: [
         'Win the game with the 2-point lead (or hit 30).',
-        'A match is usually best of 3 games — use Tournament mode for that.' ] },
+        'A match is usually best of 3 games. Quick Match plays it for you: it starts as best of 3, and you can switch to 1 game before the first point.' ] },
     ],
     app: 'Tap a side each time that side wins a rally. The game ends automatically at 21 (win by 2, max 30). Optional: turn on "Track who\'s serving" at setup to see the server and the box they serve from.',
   },
@@ -50,7 +50,7 @@ export const sportInfo = {
         'Each side gets at most 3 touches. The same player can\'t hit twice in a row (a block doesn\'t count).',
         'The ball must cross the net; touching the net during play is a fault.' ] },
       { title: 'In & out', points: [ 'The line is in. Landing outside the lines is out.' ] },
-      { title: 'Winning', points: [ 'Matches are best of 3 or 5 sets — use Tournament mode.' ] },
+      { title: 'Winning', points: [ 'Matches are best of 3 or 5 sets. Quick Match plays either: tap the format at the top before the first point.' ] },
     ],
     app: 'Each game is scored to 25, win by 2. The shorter 15-point deciding set is not automatic — use Custom/Basketball-style targets if you need it.',
   },
@@ -83,7 +83,7 @@ export const sportInfo = {
       { title: 'In & out', points: [
         'The ball must land on the table top. The edge counts; the side of the table doesn\'t.',
         'A serve touching the net and landing correctly is a let — replay it.' ] },
-      { title: 'Winning', points: [ 'Matches are usually best of 5 or 7 games — use Tournament mode.' ] },
+      { title: 'Winning', points: [ 'Matches are usually best of 5 or 7 games. Quick Match plays 1 game or best of 3; use Tournament mode for a longer series.' ] },
     ],
     app: 'Tap a side each time it wins a rally. The game ends at 11, win by 2.',
   },
@@ -129,7 +129,7 @@ export const sportInfo = {
       { title: 'In & out', points: [
         'Shots must hit the front wall above the tin and below the out line.',
         'If you get in the way of a fair shot, the point is replayed (let) or awarded (stroke).' ] },
-      { title: 'Winning', points: [ 'Matches are usually best of 5 games — use Tournament mode.' ] },
+      { title: 'Winning', points: [ 'Matches are usually best of 5 games. Quick Match plays 1 game or best of 3; use Tournament mode for a longer series.' ] },
     ],
     app: 'Choose to 11 or to 15 when you set up. Tap a side each time it wins a rally. Win by 2.',
   },

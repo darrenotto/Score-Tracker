@@ -7,7 +7,7 @@ import { statusText, displayScore } from '../logic/scoreLogic.js';
 // it (see the "Quick Match scoreboard" block in style.css).
 //
 // o: { rules, game, nameA, nameB, subA?, subB? (secondary line, e.g. players), serve? (from serveLogic),
-//      unit (text in the status chip), onTap(side),
+//      unit (text in the status chip), format? { label, onClick? } (a second chip: the best-of format; a button only while it can still change), onTap(side),
 //      onHelp? (shows a ? button that opens the rules), onSettings? (shows a sliders button), onRename?(side) (tap a name to edit it),
 //      controls: [{ label, icon, onClick, disabled?, cls?, aria? }] }
 let lastTap = null;   // which zone was just tapped, so only its score plays the little "pop"
@@ -49,6 +49,9 @@ export function ScoreStage(o) {
   const root = h('div', { class: 'qm' },
     h('div', { class: 'qm-status' },
       h('span', { class: 'qm-unit' }, o.unit),
+      o.format ? (o.format.onClick
+        ? h('button', { type: 'button', class: 'qm-unit qm-format', 'aria-label': 'Match format: ' + o.format.label + '. Tap to change.', onclick: o.format.onClick }, o.format.label)
+        : h('span', { class: 'qm-unit qm-format locked' }, o.format.label)) : null,
       h('span', { class: 'qm-note' }, statusText(g, o.rules, short(o.nameA), short(o.nameB))),
       o.onSettings ? h('button', { type: 'button', class: 'qm-tool', 'aria-label': 'Match options', onclick: o.onSettings }, icon('sliders', 20)) : null,
       o.onHelp ? h('button', { type: 'button', class: 'qm-tool', 'aria-label': 'Rules', onclick: o.onHelp }, icon('help', 20)) : null),

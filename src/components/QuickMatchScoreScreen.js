@@ -1,9 +1,9 @@
 import { ScoreStage } from './ScoreStage.js';
 import { serveInfo } from '../logic/serveLogic.js';
-import { gameNumber, seriesText } from '../logic/quickMatch.js';
+import { gameNumber, seriesText, supportsBestOf, bestOfOf, bestOfLabel, canChangeFormat, canStepBackGame as canStepBack } from '../logic/quickMatch.js';
 
 // Quick Match: one game (one set in tennis/padel) between two teams, with Undo / Photo / Reset.
-// q: the quick match; o: { rules, onTap(side), onPhoto(), onUndo(), onReset(), onEnd(), onHelp(), onSettings(), onRename(side) }
+// q: the quick match; o: { rules, onTap(side), onPhoto(), onUndo(), onReset(), onEnd(), onHelp(), onSettings(), onRename(side), onFormat() }
 export function QuickMatchScoreScreen(q, o) {
   const g = q.game, tennis = o.rules.system === 'tennis';
   return ScoreStage({
@@ -14,9 +14,10 @@ export function QuickMatchScoreScreen(q, o) {
       names: { A: q.playersA || [], B: q.playersB || [] }, teamNames: { A: q.nameA, B: q.nameB },
     }),
     unit: (tennis ? 'Set ' : 'Game ') + gameNumber(q) + (seriesText(q) ? ' · ' + seriesText(q) : ''),
+    format: supportsBestOf(q.sport) ? { label: bestOfLabel(bestOfOf(q)), onClick: canChangeFormat(q) ? o.onFormat : null } : null,
     onTap: o.onTap, onHelp: o.onHelp, onSettings: o.onSettings, onRename: o.onRename,
     controls: [
-      { label: 'Undo', icon: 'undo', onClick: o.onUndo, disabled: !g.log.length, aria: 'Undo last point' },
+      { label: 'Undo', icon: 'undo', onClick: o.onUndo, disabled: !g.log.length && !canStepBack(q), aria: 'Undo last point' },
       { label: 'Photo' + (q.photos.length ? ' (' + q.photos.length + ')' : ''), icon: 'camera', onClick: o.onPhoto, aria: 'Take photo' },
       { label: 'End', icon: 'flag', onClick: o.onEnd, disabled: !g.log.length, aria: 'End match and show the result' },
       { label: 'Reset', icon: 'reset', onClick: o.onReset, cls: 'reset', aria: 'Reset score' },

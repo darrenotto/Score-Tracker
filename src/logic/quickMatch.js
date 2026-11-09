@@ -21,7 +21,7 @@ export function endManually(q, now) {
 }
 
 // "Wrong tap? Undo" / "Not finished? Back to the match": reopen a finished match.
-export const reopen = q => Object.assign({}, q, { status: 'playing', endTime: null, manualWinner: null, endedManually: false, recordId: null });
+export const reopen = q => Object.assign({}, q, { status: 'playing', endTime: null, manualWinner: null, endedManually: false, recordId: null, finishedHere: false });
 
 export const quickName = (q, side) => (side === 'A' ? q.nameA : q.nameB);
 
@@ -50,15 +50,81 @@ export function seriesText(q, includeCurrent) {
 }
 
 // Same sport, same names, score back to 0-0; the finished game goes into the series. swap: the teams change sides.
+// o.newMatch (best-of sports, the match is over): a brand new match, so the games of the finished one are not carried over.
 export function rematch(q, o, now) {
   const done = { winner: quickWinner(q), scoreA: q.game.scoreA, scoreB: q.game.scoreB };
-  let history = historyOf(q).concat(done);
-  const next = Object.assign({}, q, { game: newGame(), status: 'playing', startTime: now, endTime: null, photos: [], manualWinner: null, endedManually: false, counted: false, recordId: null });
+  if (isMultiGame(q)) { done.game = q.game; if (o && o.swap) done.swapped = true; }      // best-of games keep a snapshot so Undo can step back into them
+  let history = (o && o.newMatch) ? [] : historyOf(q).concat(done);
+  const goingOn = isMultiGame(q) && !(o && o.newMatch);                          // the next game of the SAME best-of match keeps its photos and its start time
+  const next = Object.assign({}, q, { game: newGame(), status: 'playing', startTime: goingOn ? q.startTime : now, endTime: null, photos: goingOn ? q.photos : [], manualWinner: null, endedManually: false, counted: false, recordId: null, finishedHere: false });
   if (o && o.swap) {
     next.nameA = q.nameB; next.nameB = q.nameA;
     next.playersA = q.playersB || []; next.playersB = q.playersA || [];
-    history = history.map(h => ({ winner: h.winner === 'A' ? 'B' : 'A', scoreA: h.scoreB, scoreB: h.scoreA }));
+    history = history.map(flipEntry);
   }
   next.history = history;
   return next;
+}
+
+// ---------- best of 3 (badminton, table tennis, squash, volleyball) ----------
+// A Quick Match in these sports can be one game or a best-of series. q.bestOf is 1, 3 or 5; q.history holds the games already finished in THIS
+// match (each with a snapshot of the game, so Undo can step back across a game boundary). Other sports and older saved matches have no
+// bestOf and behave exactly as before (a Rematch just starts the next game of a running series).
+export const BESTOF_SPORTS = ['badminton', 'tableTennis', 'squash', 'volleyball'];
+export const supportsBestOf = sport => BESTOF_SPORTS.indexOf(sport) >= 0;
+export const bestOfOptions = sport => (sport === 'volleyball' ? [1, 3, 5] : [1, 3]);
+export const defaultBestOf = sport => (supportsBestOf(sport) ? 3 : 1);
+export const bestOfLabel = n => (n > 1 ? 'Best of ' + n : '1 game');
+export const bestOfOf = q => (q && supportsBestOf(q.sport) && q.bestOf > 1 ? q.bestOf : 1);
+export const isMultiGame = q => bestOfOf(q) > 1;
+export const winsNeeded = q => Math.ceil(bestOfOf(q) / 2);
+
+// Games won so far in this match, counting the current game once it has a winner.
+export const gamesWon = q => { const t = tally(q, true); return { a: t.a, b: t.b }; };
+
+// The winner of the whole match: someone has won enough games, or the players chose "Finish here" and one side is ahead. null while it goes on.
+export function matchWinner(q) {
+  if (!isMultiGame(q)) return quickWinner(q);
+  const g = gamesWon(q), need = winsNeeded(q);
+  if (g.a >= need) return 'A';
+  if (g.b >= need) return 'B';
+  if (q.finishedHere && g.a !== g.b) return g.a > g.b ? 'A' : 'B';
+  return null;
+}
+export const matchOver = q => !!matchWinner(q);
+// The current game is finished but the match is not: the result screen offers "Play game N" / "Finish here".
+export const gameOverMatchOn = q => !!q && isMultiGame(q) && !!quickWinner(q) && !matchOver(q);
+export const canFinishHere = q => gameOverMatchOn(q) && gamesWon(q).a !== gamesWon(q).b;
+export const finishHere = q => Object.assign({}, q, { finishedHere: true });
+export const keepPlaying = q => Object.assign({}, q, { finishedHere: false });
+// The match format can only change before the first point of the first game.
+export const canChangeFormat = q => !!q && supportsBestOf(q.sport) && q.status === 'playing' && !q.game.log.length && !historyOf(q).length;
+
+// Every game of the match in order: [{ scoreA, scoreB, tbA?, tbB?, winner }]
+export const matchGames = q => (isMultiGame(q) ? historyOf(q).map(h => h.game || h) : []).concat(q.game);
+
+// ---------- swapping sides ----------
+const flipSide = s => (s === 'A' ? 'B' : s === 'B' ? 'A' : s);
+export const flipGame = g => {
+  const o = Object.assign({}, g, { scoreA: g.scoreB, scoreB: g.scoreA, log: (g.log || []).map(flipSide), winner: flipSide(g.winner) });
+  if (g.tbA != null || g.tbB != null) { o.tbA = g.tbB; o.tbB = g.tbA; }
+  return o;
+};
+const flipEntry = h => {
+  const o = { winner: flipSide(h.winner), scoreA: h.scoreB, scoreB: h.scoreA };
+  if (h.game) o.game = flipGame(h.game);
+  if (h.swapped) o.swapped = true;
+  return o;
+};
+const flipSides = q => Object.assign({}, q, { nameA: q.nameB, nameB: q.nameA, playersA: q.playersB || [], playersB: q.playersA || [], history: historyOf(q).map(flipEntry) });
+
+// ---------- undo across a game boundary ----------
+// On a fresh game 2 (no points yet) Undo steps back into game 1: the finished game is reopened and its winning point is taken back by the caller.
+export const canStepBackGame = q => !!q && isMultiGame(q) && !q.game.log.length && historyOf(q).length > 0 && !!historyOf(q)[historyOf(q).length - 1].game;
+export function stepBackGame(q) {
+  const hist = historyOf(q), last = hist[hist.length - 1];
+  let base = Object.assign({}, q, { history: hist.slice(0, -1), status: 'playing', endTime: null, manualWinner: null, endedManually: false, finishedHere: false, recordId: null });
+  let game = last.game;
+  if (last.swapped) { base = flipSides(base); game = flipGame(game); }          // the sides were swapped for the next game: swap them back
+  return Object.assign(base, { game });
 }

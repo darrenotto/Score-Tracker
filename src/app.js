@@ -6,7 +6,7 @@ import { holdAwake, releaseAwake } from './logic/wakeLock.js';
 import { openFeedback } from './components/FeedbackModal.js';
 import { AdSlot } from './components/AdSlot.js';
 import { snoozeFeedback, countFinishedMatch, shouldShowRating, flushQueue } from './logic/feedbackLogic.js';
-import { endManually, reopen, rematch, quickName } from './logic/quickMatch.js';
+import { endManually, reopen, rematch, quickName, supportsBestOf, bestOfOptions, defaultBestOf, bestOfLabel, bestOfOf, isMultiGame, matchOver, gameOverMatchOn, canChangeFormat, canStepBackGame, stepBackGame, finishHere, keepPlaying } from './logic/quickMatch.js';
 import { openShareSheet } from './components/ShareSheet.js';
 import { HistoryScreen, RivalsScreen, openMatchDetail } from './components/HistoryScreen.js';
 import { NameChips } from './components/NameChips.js';
@@ -57,7 +57,7 @@ const RESULT_FRESH_MS = 30 * 60 * 1000;
 
 // ---------- state ----------
 migrateStorage();                                     // old ScoreTracker keys -> versioned duelpoin.*.v1 keys (copy only, nothing is deleted)
-let prefs = Object.assign({ dark: null, sound: true, user: null, screen: null, lastSport: null, targets: {}, noAd: {} }, store.loadPrefs());
+let prefs = Object.assign({ dark: null, sound: true, user: null, screen: null, lastSport: null, targets: {}, noAd: {}, bestOf: {} }, store.loadPrefs());
 let quick = migrateQuick(store.loadQuick());          // null | the quick match in progress / just finished
 let tournament = store.loadTournamentFromStorage();
 let session = store.loadSession();
@@ -373,16 +373,27 @@ const serveConfig = () => (ctx.serve.on && tracksServe(ctx.sport)
   ? { first: ctx.serve.first, srv: ctx.serve.srv, right: ctx.serve.right } : null);
 
 // A quick match is only replaced after asking when it is still IN PROGRESS (points or photos). A finished one is already in History.
-const quickInProgress = () => !!quick && quick.status === 'playing' && (quick.game.log.length > 0 || quick.photos.length > 0);
+const quickInProgress = () => !!quick && (gameOverMatchOn(quick) || (quick.status === 'playing' && (quick.game.log.length > 0 || quick.photos.length > 0 || (isMultiGame(quick) && (quick.history || []).length > 0))));
 function askReplaceQuick(newSport, run) {
   if (!quickInProgress()) return run();
   const q = quick;
   confirmModal({
     title: 'You have a match in progress',
-    text: sportName(q.sport) + ' ' + scoreLine(q.game, ' – ') + (q.photos.length ? '. Photos from the unfinished match will be removed if you start a new one.' : '.'),
+    text: sportName(q.sport) + (isMultiGame(q) ? ' · game ' + ((q.history || []).length + (q.status === 'finished' ? 0 : 1)) + ' · ' : ' ') + scoreLine(q.game, ' – ') + (q.photos.length ? '. Photos from the unfinished match will be removed if you start a new one.' : '.'),
     yes: 'Start new ' + sportName(newSport), no: 'Continue it', danger: false, onYes: run,
-    onNo: () => { track('match_resumed'); go('quick'); },
+    onNo: () => { track('match_resumed'); go(q.status === 'finished' ? 'quickSummary' : 'quick'); },
   });
+}
+
+// Best-of format (badminton, table tennis, squash, volleyball): remembered per sport, changed by the chip on the scoreboard before the first point.
+const bestOfFor = sport => (supportsBestOf(sport) ? ((prefs.bestOf && prefs.bestOf[sport]) || defaultBestOf(sport)) : 1);
+function cycleBestOf() {
+  if (!canChangeFormat(quick)) return;
+  const opts = bestOfOptions(quick.sport), next = opts[(opts.indexOf(bestOfOf(quick)) + 1) % opts.length];
+  quick.bestOf = next;
+  if (!prefs.bestOf) prefs.bestOf = {};
+  prefs.bestOf[quick.sport] = next; savePrefs();
+  saveQuickSafe(); toast(bestOfLabel(next)); render();
 }
 
 function startQuick() {
@@ -393,7 +404,7 @@ function startQuick() {
   if (doubles && (pa.some(s => !s) || pb.some(s => !s))) { toast('Enter all four player names'); return; }
   confirmReplace(quickInProgress(), 'quick match', () => {
     quick = { sport: ctx.sport, target: ctx.target, noAd: ctx.noAd, serve, format: doubles ? 'doubles' : 'singles',
-      playersA: doubles ? pa : [], playersB: doubles ? pb : [], nameA: a, nameB: b, game: newGame(), status: 'playing', startTime: Date.now(), endTime: null, photos: [] };
+      playersA: doubles ? pa : [], playersB: doubles ? pb : [], nameA: a, nameB: b, game: newGame(), status: 'playing', startTime: Date.now(), endTime: null, photos: [], bestOf: bestOfFor(ctx.sport), history: [] };
     prefs.lastSport = ctx.sport; rememberRules(ctx.sport, ctx.target, ctx.noAd);
     saveQuickSafe();
     go('quick'); track('match_started');
@@ -407,7 +418,7 @@ function startQuickMatch(sport, fresh) {
     ctx = { sport, target: targetFor(sport), noAd: noAdFor(sport), serve: newServeDraft() };
     quickDraft = newQuickDraft();
     quick = { sport, target: ctx.target, noAd: ctx.noAd, serve: null, format: 'singles', playersA: [], playersB: [],
-      nameA: 'Left', nameB: 'Right', game: newGame(), status: 'playing', startTime: Date.now(), endTime: null, photos: [], history: [] };
+      nameA: 'Left', nameB: 'Right', game: newGame(), status: 'playing', startTime: Date.now(), endTime: null, photos: [], history: [], bestOf: bestOfFor(sport) };
     swapNext = false;
     prefs.lastSport = sport; savePrefs();
     saveQuickSafe();
@@ -467,7 +478,7 @@ function endQuickMatch() {
   confirmModal({
     title: 'End the match here?', yes: 'End match', no: 'Keep playing', danger: false,
     text: quickName(quick, w) + ' wins ' + scoreLine(quick.game, ' – ') + '. You can still go back to the match from the result.',
-    onYes: () => { quick = next; trackFinished(true); countFinished(); recordQuick(); saveQuickSafe(); go('quickSummary'); },
+    onYes: () => { quick = next; if (matchOver(quick)) { trackFinished(true); countFinished(); recordQuick(); } saveQuickSafe(); go('quickSummary'); },
   });
 }
 
@@ -478,7 +489,7 @@ function quickScreen() {
     header(sportInfo[quick.sport].name.toUpperCase() + ' | Quick Match',
       () => quick.game.log.length ? leaveTo('sports', 'Your score is saved — resume it from the sport menu.') : go('sports')),
     QuickMatchScoreScreen(quick, { rules: quickRules(), onTap: quickTap, onPhoto: takeQuickPhoto, onUndo: quickUndo, onReset: quickReset, onEnd: endQuickMatch,
-      onHelp: () => openRules(quick.sport), onSettings: openQuickOptions, onRename: renameTeam }),
+      onHelp: () => openRules(quick.sport), onSettings: openQuickOptions, onRename: renameTeam, onFormat: cycleBestOf }),
   ];
 }
 
@@ -489,7 +500,7 @@ function quickTap(side) {
   beep(prefs.sound, side === 'A' ? 660 : 520); buzz(30);
   if (quick.game.winner) {
     quick.status = 'finished'; quick.endTime = Date.now();
-    trackFinished(false); countFinished(); recordQuick();
+    if (matchOver(quick)) { trackFinished(false); countFinished(); recordQuick(); }      // a best-of match with games to go is not finished yet
     saveQuickSafe();
     beep(prefs.sound, 880, 250); buzz([80, 60, 80]);
     go('quickSummary');
@@ -499,6 +510,7 @@ function quickTap(side) {
 }
 
 function quickUndo() {
+  if (canStepBackGame(quick)) quick = stepBackGame(quick);         // on a fresh game 2: back into game 1, then take back its last point
   quick.game = undoPoint(quick.game, quickRules());
   buzz(30); saveQuickSafe(); render();
 }
@@ -528,11 +540,14 @@ function quickSummaryScreen() {
       onShare: () => { const r = currentRecord(); if (r) openShareSheet(r, { onNames: applyNames }); else toast('This match could not be turned into a card'); },
       onRematch: () => confirmReplace(quick.photos.length, 'photos from this match', () => {
         track('rematch_tapped', { sport: quick.sport });
-        quick = rematch(quick, { swap: swapNext }, Date.now());
+        quick = rematch(quick, { swap: swapNext, newMatch: isMultiGame(quick) }, Date.now());      // best-of: a Rematch is a new match
         swapNext = false;                                       // the toggle is for one rematch only
         saveQuickSafe(); go('quick'); track('match_started');
       }),
       onNewMatch: () => confirmReplace(quick.photos.length, 'photos from this match', () => startQuickMatch(quick.sport, true)),
+      onNextGame: () => { quick = rematch(quick, { swap: swapNext }, Date.now()); swapNext = false; saveQuickSafe(); go('quick'); },
+      onFinishHere: () => { quick = finishHere(quick); trackFinished(false); countFinished(); recordQuick(); saveQuickSafe(); render(); },
+      onKeepPlaying: () => { if (quick.recordId) deleteMatch(quick.recordId); quick = keepPlaying(quick); quick.recordId = null; saveQuickSafe(); render(); },
       onUndo: () => {
         const ended = quick.endedManually;
         if (quick.recordId) deleteMatch(quick.recordId);                  // no longer finished: it leaves the history until it ends again
@@ -604,7 +619,7 @@ function rematchFromRecord(r) {
     ctx = { sport: r.sport, target: targetFor(r.sport), noAd: noAdFor(r.sport), serve: newServeDraft() };
     quick = { sport: r.sport, target: ctx.target, noAd: ctx.noAd, serve: null, format: dbl ? 'doubles' : 'singles',
       playersA: dbl ? r.a.slice() : [], playersB: dbl ? r.b.slice() : [], nameA: sideLabel(r.a), nameB: sideLabel(r.b),
-      game: newGame(), status: 'playing', startTime: Date.now(), endTime: null, photos: [], history: [] };
+      game: newGame(), status: 'playing', startTime: Date.now(), endTime: null, photos: [], history: [], bestOf: bestOfFor(r.sport) };
     swapNext = false; prefs.lastSport = r.sport; savePrefs(); saveQuickSafe();
     go('quick'); track('match_started');
   });

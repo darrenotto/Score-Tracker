@@ -838,3 +838,9 @@ button.trd-in { min-height: 44px; }
 .who-played p { margin: 0; }
 .who-played .field input { min-height: 44px; }
 .wa-btn { border-color: #25D366; }
+/* best-of format chip on the scoreboard (a button until the first point, then plain text) */
+.qm-format { background: var(--primary-soft); color: var(--primary-ink); }
+button.qm-format { position: relative; border: 1px solid var(--primary-dark); font-family: inherit; cursor: pointer; }
+button.qm-format::after { content: ''; position: absolute; inset: -9px -4px; }   /* tap area of at least 44px */
+:root[data-theme="dark"] button.qm-format { border-color: var(--primary); }
+.qm-format.locked { background: var(--btn); color: var(--muted); }
