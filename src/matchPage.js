@@ -39,7 +39,7 @@ async function show(rec) {
 
 captureSource(location.search);
 initAnalytics();
-try { if (new URLSearchParams(location.search).get('ref') === 'share') track('shared_link_opened'); } catch (e) { /* ignore */ }
+try { const ref = new URLSearchParams(location.search).get('ref'); if (ref === 'share' || ref === 'wa') track('shared_link_opened'); } catch (e) { /* ignore */ }
 const rec = decodeMatch(location.hash);
 if (!rec) showError(); else show(rec).catch(showError);
 window.addEventListener('hashchange', () => { const r = decodeMatch(location.hash); if (!r) showError(); else show(r).catch(showError); });

@@ -525,7 +525,7 @@ function quickSummaryScreen() {
       q: quick, swap: swapNext, onSwap: v => { swapNext = v; },
       onRate: shouldShowRating() ? n => openFeedbackModal('result_screen', n) : null,
       h2h: h2hLines(loadMatches(), currentRecord() || { sport: quick.sport, a: [], b: [] }, sportName(quick.sport)),
-      onShare: () => { const r = currentRecord(); if (r) openShareSheet(r); else toast('This match could not be turned into a card'); },
+      onShare: () => { const r = currentRecord(); if (r) openShareSheet(r, { onNames: applyNames }); else toast('This match could not be turned into a card'); },
       onRematch: () => confirmReplace(quick.photos.length, 'photos from this match', () => {
         track('rematch_tapped', { sport: quick.sport });
         quick = rematch(quick, { swap: swapNext }, Date.now());
@@ -569,6 +569,17 @@ function recordTournament() {
   if (!res.ok) toast('This device is out of space: the result could not be added to your history');
 }
 
+// 'Who played?' in the share sheet: the names go into the log entry (History, Rivals, head-to-head) and into the match on screen.
+function applyNames(rec) {
+  const res = saveMatch(rec);
+  if (!res.ok) toast('Could not save the names on this device');
+  if (quick && quick.recordId === rec.id) {
+    if (rec.format === 'doubles') { quick.playersA = rec.a.slice(); quick.playersB = rec.b.slice(); } else { quick.nameA = rec.a[0]; quick.nameB = rec.b[0]; }
+    saveQuickSafe();
+  }
+  render();
+}
+
 function openHistory() { track('history_opened', { matches_count: loadMatches().length }); go('history'); }
 function historyScreen() {
   const rerender = () => render();
@@ -577,7 +588,7 @@ function historyScreen() {
     HistoryScreen({
       matches: loadMatches(), filter: histFilter, onFilter: k => { histFilter = k; rerender(); }, onRivals: () => go('rivals'),
       cleanup: needsPhotoCleanup() ? { photos: matchPhotoCount(loadMatches()), onClean: () => { const k = removeOldPhotos(5); toast(k ? k + ' old photo' + (k > 1 ? 's' : '') + ' removed. Scores are kept.' : 'Nothing to remove'); rerender(); } } : null,
-      onOpen: rec => openMatchDetail({ rec, all: loadMatches(), onShare: openShareSheet, onRematch: rematchFromRecord, onDeleted: rerender }),
+      onOpen: rec => openMatchDetail({ rec, all: loadMatches(), onShare: r => openShareSheet(r, { onNames: applyNames }), onRematch: rematchFromRecord, onDeleted: rerender }),
     }),
   ];
 }

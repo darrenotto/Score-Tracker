@@ -27,6 +27,13 @@ export function shareText(r) {
 }
 export const linkOf = r => matchLinkUrl(r);
 
+// WhatsApp: 🏸 Darren beat Budi 21–17, 21–15 — scored with DuelPoin https://duelpoin.com/m?ref=wa#...
+export function whatsappText(r) {
+  const win = sideLabel(r.winner === 'A' ? r.a : r.b), lose = sideLabel(r.winner === 'A' ? r.b : r.a), info = sportInfo[r.sport] || { icon: '🏅' };
+  return info.icon + ' ' + win + ' beat ' + lose + ' ' + gamesText(r) + ' — scored with DuelPoin ' + matchLinkUrl(r, 'wa');
+}
+export const whatsappUrl = r => 'https://wa.me/?text=' + encodeURIComponent(whatsappText(r));
+
 export async function cardBlob(r, size) { return cardToBlob(await drawResultCard(cardData(r, size))); }
 
 function download(blob, name) {

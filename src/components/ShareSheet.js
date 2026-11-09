@@ -1,14 +1,19 @@
 import { h, openSheet, toast } from '../dom.js';
 import { icon } from './Icons.js';
-import { cardBlob, shareRecord, copyText, linkOf, canShareFiles } from '../logic/shareResult.js';
+import { cardBlob, shareRecord, copyText, linkOf, whatsappUrl, canShareFiles } from '../logic/shareResult.js';
+import { cleanName, isPlaceholder, loadMatches, recentPlayers } from '../logic/matchLog.js';
 import { track } from '../logic/analytics.js';
 
-// The share preview: the result card, a 4:5 / Story switch, then Share (one tap to the phone's share sheet) and Copy link.
+// The share preview: the result card, a 4:5 / Story switch, then Share (one tap to the phone's share sheet), WhatsApp and Copy link.
 // Where files can't be shared (most desktops) the main button saves the PNG instead; Copy link always works.
-// Works offline: the card is drawn on the device. `rec` is a match record (see matchLog.js).
-export function openShareSheet(rec) {
+// When a player still has a default name (Left, Right, Team A...) a "Who played?" step comes first, so a shared result never reads
+// "Left beat Right". It can always be skipped. Works offline: the card is drawn on the device. `rec` is a match record (matchLog.js).
+// o: { onNames?(newRec) } called when the names were saved, so the app can update the match and History.
+export function openShareSheet(rec, o) {
+  o = o || {};
   track('share_opened', { sport: rec.sport });
   let size = 'feed', blob = null, url = null, token = 0, busy = false;
+  const fmt = () => (size === 'story' ? 'story' : 'post');
   const img = h('img', { class: 'share-prev feed', alt: 'Preview of the result card' });
   const note = h('p', { class: 'muted small share-note', 'aria-live': 'polite' }, 'Making your card…');
   const nativeFiles = canShareFiles(new File([new Blob(['x'])], 'x.png', { type: 'image/png' }));
@@ -37,27 +42,81 @@ export function openShareSheet(rec) {
     const how = await shareRecord(rec, size, blob);
     busy = false; mainBtn.disabled = false;
     if (how === 'native' || how === 'download') {
-      track('result_shared', { method: how === 'download' ? 'save_image' : how, format: size === 'story' ? 'story' : 'post', sport: rec.sport });
+      track('result_shared', { method: how === 'download' ? 'save_image' : how, format: fmt(), sport: rec.sport });
       if (how === 'download') toast('Image saved');
     } else if (how === 'failed') toast('Could not share. Try Copy link.');
     // 'cancelled' (the player closed the phone's share sheet) is not an error: nothing to say
   }
   async function doCopy() {
     const ok = await copyText(linkOf(rec));
-    if (ok) { track('result_shared', { method: 'copy_link', format: size === 'story' ? 'story' : 'post', sport: rec.sport }); toast('Link copied'); } else toast('Could not copy. Long-press the link in the message instead.');
+    if (ok) { track('result_shared', { method: 'copy_link', format: fmt(), sport: rec.sport }); toast('Link copied'); } else toast('Could not copy. Long-press the link in the message instead.');
+  }
+  function doWhatsApp() {
+    track('result_shared', { method: 'whatsapp', format: fmt(), sport: rec.sport });
+    try { window.open(whatsappUrl(rec), '_blank', 'noopener'); } catch (e) { toast('Could not open WhatsApp'); }
+  }
+
+  // ---------- "Who played?" ----------
+  function namesStep() {
+    if (!rec.a.concat(rec.b).some(isPlaceholder)) return null;
+    const fields = [];
+    let active = null;
+    const field = (side, i, label) => {
+      const cur = side === 'a' ? rec.a[i] : rec.b[i];
+      const input = h('input', { type: 'text', maxLength: 30, 'aria-label': label, placeholder: label, value: isPlaceholder(cur) ? '' : cur, autocomplete: 'off', onfocus: () => { active = input; } });
+      fields.push({ side, i, input });
+      return h('label', { class: 'field' }, h('span', {}, label), input);
+    };
+    const dbl = rec.a.length === 2;
+    const rows = [
+      ...rec.a.map((_, i) => field('a', i, dbl ? 'Team 1 · player ' + (i + 1) : 'Player 1')),
+      ...rec.b.map((_, i) => field('b', i, dbl ? 'Team 2 · player ' + (i + 1) : 'Player 2')),
+    ];
+    active = fields[0].input;
+    const recent = recentPlayers(loadMatches(), rec.sport, 12);
+    const chips = recent.length ? h('div', { class: 'chips', role: 'group', 'aria-label': 'Recent players' }, recent.map(n =>
+      h('button', {
+        type: 'button', class: 'chip', title: n,
+        onclick: () => {                                   // one tap fills the field you are on, then moves to the next empty one
+          const target = active || fields[0].input;
+          target.value = n;
+          const next = fields.map(f => f.input).find(i => !i.value.trim() && i !== target);
+          active = next || target; if (next) next.focus();
+        },
+      }, n))) : null;
+    const done = () => { box.remove(); sheet.body.classList.remove('asking'); };
+    const save = () => {
+      const a = rec.a.slice(), b = rec.b.slice();
+      fields.forEach(f => { const v = cleanName(f.input.value); if (v) (f.side === 'a' ? a : b)[f.i] = v; });
+      rec = Object.assign({}, rec, { a, b });
+      if (o.onNames) { try { o.onNames(rec); } catch (e) { /* the card is still shared */ } }
+      done(); load();
+    };
+    const box = h('div', { class: 'who-played', role: 'group', 'aria-label': 'Who played?' },
+      h('h3', {}, 'Who played?'),
+      h('p', { class: 'muted small' }, 'Add names so the shared result reads like a real match.'),
+      rows, chips,
+      h('div', { class: 'share-row' },
+        h('button', { type: 'button', class: 'btn primary-btn', onclick: save }, h('span', {}, 'Save names')),
+        h('button', { type: 'button', class: 'btn secondary-btn', onclick: done }, h('span', {}, 'Skip'))));
+    return box;
   }
 
   const mainBtn = h('button', { type: 'button', class: 'btn primary-btn big', onclick: doShare, disabled: true }, icon(nativeFiles ? 'share' : 'image', 20), h('span', {}, nativeFiles ? 'Share' : 'Save image'));
+  const ask = namesStep();
   const sheet = openSheet('Share result',
+    ask,
     h('div', { class: 'share-stage' }, img), seg, note,
     h('div', { class: 'sheet-actions' },
       mainBtn,
+      h('button', { type: 'button', class: 'btn secondary-btn wa-btn', onclick: doWhatsApp }, icon('chat', 20), h('span', {}, 'WhatsApp')),
       h('div', { class: 'share-row' },
         h('button', { type: 'button', class: 'btn secondary-btn', onclick: doCopy }, icon('chat', 20), h('span', {}, 'Copy link')),
         h('button', { type: 'button', class: 'btn secondary-btn', onclick: () => sheet.close() }, h('span', {}, 'Close')))));
   const close = sheet.close;
   sheet.close = () => { token++; if (url) URL.revokeObjectURL(url); close(); };
   sheet.body.classList.add('share-body');                 // the card shrinks so the size toggle and the buttons always fit (see style.css)
+  if (ask) sheet.body.classList.add('asking');
   drawSeg(); load();
   return sheet;
 }

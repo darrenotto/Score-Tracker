@@ -2,7 +2,7 @@
 import { KEYS } from '../src/logic/keys.js';
 import * as L from '../src/logic/matchLog.js';
 import { encodeMatch, decodeMatch, LINK_MAX, matchLinkUrl } from '../src/logic/matchLink.js';
-import { cardData, shareText } from '../src/logic/shareResult.js';
+import { cardData, shareText, whatsappText, whatsappUrl } from '../src/logic/shareResult.js';
 import { clipName } from '../src/logic/resultCard.js';
 import { newGame } from '../src/logic/scoreLogic.js';
 import { rematch, reopen } from '../src/logic/quickMatch.js';
@@ -127,6 +127,13 @@ export function run() {
   });
   check(matchLinkUrl(lk).indexOf('/m?ref=share#') > 0 && matchLinkUrl(lk).length < 1100, 'the shared URL is duelpoin.com/m?ref=share#payload');
   check(shareText(lk).indexOf('Budi beat Andi 21–15 in Badminton') >= 0, 'share text names the winner and score');
+
+  // ---- WhatsApp text (G4) and the default-name check behind "Who played?" (G2)
+  const wa = whatsappText(lk);
+  check(/^🏸 Budi beat Andi 21–15 — scored with DuelPoin https:\/\/duelpoin\.com\/m\?ref=wa#/.test(wa), 'WhatsApp text: winner, score, link with ref=wa');
+  check(whatsappUrl(lk).indexOf('https://wa.me/?text=') === 0 && decodeURIComponent(whatsappUrl(lk).slice(20)) === wa, 'wa.me link carries the encoded message');
+  check(matchLinkUrl(lk, false).indexOf('?ref') < 0 && matchLinkUrl(lk, 'wa').indexOf('?ref=wa#') > 0, 'link ref can be share, wa or none');
+  check(L.isPlaceholder('Left') && L.isPlaceholder('Right') && L.isPlaceholder('Team A') && L.isPlaceholder(' team b ') && !L.isPlaceholder('Darren'), 'default names are recognised, real names are not');
 
   // ---- card data + names
   const cd = cardData(tr, 'story');

@@ -56,4 +56,5 @@ export function decodeMatch(payload) {
   } catch (e) { return null; }
 }
 
-export const matchLinkUrl = (r, ref) => siteUrl() + '/m' + (ref === false ? '' : '?ref=share') + '#' + encodeMatch(r);
+// ref: where the link is shared to ('share' by default, 'wa' for WhatsApp); false = no ref at all
+export const matchLinkUrl = (r, ref) => siteUrl() + '/m' + (ref === false ? '' : '?ref=' + (ref || 'share')) + '#' + encodeMatch(r);

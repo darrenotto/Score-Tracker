@@ -824,10 +824,17 @@ button.trd-in { min-height: 44px; }
 .det-h2h { margin: var(--sp-2) 0; font-weight: 700; color: var(--primary-ink); }
 .det-photo { display: block; margin: var(--sp-2) auto; width: 96px; height: 96px; }
 .share-stage { display: flex; justify-content: center; flex: 0 1 auto; min-height: 0; }
-.share-prev { display: block; max-width: 100%; max-height: max(120px, calc(85dvh - 350px)); width: auto; height: auto; border-radius: var(--r-md); box-shadow: var(--shadow-md); background: var(--btn); }
+.share-prev { display: block; max-width: 100%; max-height: max(110px, calc(85dvh - 410px)); width: auto; height: auto; border-radius: var(--r-md); box-shadow: var(--shadow-md); background: var(--btn); }
 .share-prev.feed { aspect-ratio: 4 / 5; } .share-prev.story { aspect-ratio: 9 / 16; }
 .share-note { min-height: 20px; margin: var(--sp-2) 0; text-align: center; }
 .qm-win-h2h { margin-top: var(--sp-1); font-weight: 700; font-size: 15px; }
 .share-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .share-body { gap: 8px; }
-@media (max-height: 500px) { .share-prev { max-height: max(90px, calc(85dvh - 330px)); } }
+.share-body .sheet-actions { position: static; padding-top: 0; }   /* never sticky here: it must not cover the size toggle when the sheet scrolls */
+@media (max-height: 500px) { .share-prev { max-height: max(80px, calc(85dvh - 390px)); } }
+.share-body.asking .share-prev { max-height: max(80px, calc(85dvh - 640px)); }
+.who-played { display: flex; flex-direction: column; gap: 8px; padding: var(--sp-3); border-radius: var(--r-md); background: var(--primary-soft); }
+.who-played h3 { margin: 0; font-size: 17px; }
+.who-played p { margin: 0; }
+.who-played .field input { min-height: 44px; }
+.wa-btn { border-color: #25D366; }
